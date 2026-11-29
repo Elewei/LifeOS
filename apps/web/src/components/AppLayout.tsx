@@ -2,10 +2,15 @@ import { useEffect } from "react";
 import { Menu, Tooltip, Typography } from "antd";
 import {
   AimOutlined,
+  BarChartOutlined,
+  BellOutlined,
   BookOutlined,
   CheckSquareOutlined,
+  ContactsOutlined,
   EyeOutlined,
+  FileTextOutlined,
   FireOutlined,
+  FolderOutlined,
   MoonOutlined,
   SunOutlined,
   WalletOutlined,
@@ -37,6 +42,27 @@ const NAV_ITEMS = [
     label: "成长",
     children: [{ key: "/goals", icon: <AimOutlined />, label: "目标" }],
   },
+  {
+    type: "group" as const,
+    label: "洞察",
+    children: [
+      { key: "/reports", icon: <BarChartOutlined />, label: "周报月报" },
+    ],
+  },
+  {
+    type: "group" as const,
+    label: "沉淀",
+    children: [{ key: "/notes", icon: <FileTextOutlined />, label: "知识库" }],
+  },
+  {
+    type: "group" as const,
+    label: "经营",
+    children: [
+      { key: "/projects", icon: <FolderOutlined />, label: "项目" },
+      { key: "/leads", icon: <ContactsOutlined />, label: "线索" },
+      { key: "/renewals", icon: <BellOutlined />, label: "到期提醒" },
+    ],
+  },
 ];
 
 const TITLES: Record<string, string> = {
@@ -47,6 +73,11 @@ const TITLES: Record<string, string> = {
   "/diary": "日记 · LifeOS",
   "/monitors": "监控提醒 · LifeOS",
   "/goals": "目标进度 · LifeOS",
+  "/projects": "项目档案 · LifeOS",
+  "/notes": "知识库 · LifeOS",
+  "/renewals": "到期提醒 · LifeOS",
+  "/leads": "线索跟进 · LifeOS",
+  "/reports": "周报月报 · LifeOS",
 };
 
 export function AppLayout({ mode, onToggleTheme }: { mode: ThemeMode; onToggleTheme: () => void }) {

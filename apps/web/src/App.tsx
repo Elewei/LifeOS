@@ -10,6 +10,11 @@ import { LedgerPage } from "./pages/Ledger";
 import { DiaryPage } from "./pages/Diary";
 import { GoalsPage } from "./pages/Goals";
 import { MonitorsPage } from "./pages/Monitors";
+import { ProjectsPage } from "./pages/Projects";
+import { NotesPage } from "./pages/Notes";
+import { RenewalsPage } from "./pages/Renewals";
+import { LeadsPage } from "./pages/Leads";
+import { ReportsPage } from "./pages/Reports";
 
 export function App() {
   const { mode, toggle } = useThemeMode();
@@ -26,6 +31,11 @@ export function App() {
             <Route path="/diary" element={<DiaryPage />} />
             <Route path="/monitors" element={<MonitorsPage />} />
             <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/renewals" element={<RenewalsPage />} />
+            <Route path="/leads" element={<LeadsPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

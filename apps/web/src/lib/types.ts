@@ -175,3 +175,86 @@ export interface MonitorHistory {
   stats: { count: number; current?: number | null; min?: number | null; max?: number | null; avg?: number | null };
   advice: MonitorAdvice;
 }
+
+// ---------- LifeOS 补充模块 ----------
+
+export type ProjectStatus = "idea" | "active" | "paused" | "done";
+
+export interface Project {
+  id: number;
+  name: string;
+  status: ProjectStatus;
+  nextAction: string | null;
+  dueDay: string | null;
+  entryUrl: string | null;
+  note: string | null;
+  openTaskCount: number;
+  incomeYuan: number;
+  expenseYuan: number;
+  profitYuan: number;
+}
+
+export interface Note {
+  id: number;
+  title: string;
+  body: string;
+  tags: string | null;
+  inbox: boolean;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type RenewalCategory = "domain" | "cert" | "subscription" | "contract" | "account" | "other";
+
+export interface Renewal {
+  id: number;
+  name: string;
+  category: RenewalCategory;
+  category_label: string;
+  dueDay: string;
+  remindDaysBefore: number;
+  cycleDays: number | null;
+  note: string | null;
+  daysLeft: number;
+  expiring: boolean;
+  overdue: boolean;
+}
+
+export type LeadStatus = "open" | "won" | "lost";
+
+export interface Lead {
+  id: number;
+  name: string;
+  source: string | null;
+  projectId: number | null;
+  projectName: string | null;
+  lastTouchDay: string | null;
+  nextAction: string | null;
+  amountYuan: number | null;
+  status: LeadStatus;
+  status_label: string;
+  note: string | null;
+}
+
+export interface WeeklyReport {
+  periodKey: string;
+  kind: "weekly" | "monthly";
+  bounds: { start: string; end: string };
+  tasks: { done: number; created: number; overdue: number };
+  habits: { checkCount: number; items: Array<{ name: string; emoji: string; weekCount: number }> };
+  ledger: { incomeYuan: number; expenseYuan: number; balanceYuan: number };
+  notes: { created: number };
+  monitors: {
+    buyAlerts: Array<{
+      id: number;
+      name: string;
+      emoji: string;
+      value: number | null;
+      targetValue: number | null;
+      unit: string | null;
+      reason: string;
+    }>;
+  };
+  reflection: { id: number; content: string } | null;
+}
