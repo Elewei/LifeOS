@@ -1,0 +1,32 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { ConfigProvider } from "antd";
+import { getAntdTheme } from "./theme/antd";
+import { useThemeMode } from "./hooks/useThemeMode";
+import { AppLayout } from "./components/AppLayout";
+import { TodayPage } from "./pages/Today";
+import { TasksPage } from "./pages/Tasks";
+import { HabitsPage } from "./pages/Habits";
+import { LedgerPage } from "./pages/Ledger";
+import { DiaryPage } from "./pages/Diary";
+import { GoalsPage } from "./pages/Goals";
+
+export function App() {
+  const { mode, toggle } = useThemeMode();
+
+  return (
+    <ConfigProvider theme={getAntdTheme(mode)}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppLayout mode={mode} onToggleTheme={toggle} />}>
+            <Route path="/" element={<TodayPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/habits" element={<HabitsPage />} />
+            <Route path="/ledger" element={<LedgerPage />} />
+            <Route path="/diary" element={<DiaryPage />} />
+            <Route path="/goals" element={<GoalsPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ConfigProvider>
+  );
+}

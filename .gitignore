@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+
+# databases — 本地数据不入库
+*.db
+*.db-journal
+*.sqlite
+
+# env
+.env
+.env.local
+.env.*.local
+
+# logs & misc
+*.log
+.DS_Store
+coverage/
+
+# editor
+.idea/
+.vscode/

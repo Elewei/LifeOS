@@ -1,0 +1,18 @@
+{
+  "name": "lifeos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LifeOS — 个人生活工作台（单用户 · 免登录 · SQLite）",
+  "scripts": {
+    "dev": "pnpm --filter @lifeos/api --filter @lifeos/web --parallel dev",
+    "dev:api": "pnpm --filter @lifeos/api dev",
+    "dev:web": "pnpm --filter @lifeos/web dev",
+    "build": "pnpm --filter @lifeos/shared build && pnpm --filter @lifeos/api build && pnpm --filter @lifeos/web build",
+    "db:migrate": "pnpm --filter @lifeos/api db:migrate",
+    "db:seed": "pnpm --filter @lifeos/api db:seed",
+    "db:studio": "pnpm --filter @lifeos/api db:studio"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

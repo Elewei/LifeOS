@@ -1,0 +1,94 @@
+// LifeOS 数据模型 —— 个人生活工作台
+// 取舍：单用户免登录，无组织/租户概念；
+// 所有"天"粒度的业务字段一律用本地日期字符串 YYYY-MM-DD（避免时区问题），
+// Date 仅用于系统时间戳（创建/更新/完成时刻）。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// 任务 —— 收集箱模型：doneAt 为空即未完成，非空即完成时刻
+model Task {
+  id        Int       @id @default(autoincrement())
+  title     String
+  notes     String?
+  priority  String    @default("normal") // low | normal | high
+  tag       String?
+  dueDay    String? // YYYY-MM-DD
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([doneAt, createdAt])
+  @@index([dueDay])
+}
+
+/// 习惯 —— daily 每日打卡；weekly 按 weeklyGoal 次/周
+model Habit {
+  id         Int          @id @default(autoincrement())
+  name       String
+  emoji      String       @default("🌱")
+  accent     String       @default("#10b981")
+  cadence    String       @default("daily") // daily | weekly
+  weeklyGoal Int?
+  sortOrder  Int          @default(0)
+  archived   Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  checks     HabitCheck[]
+}
+
+/// 习惯打卡，一天一条
+model HabitCheck {
+  id        Int      @id @default(autoincrement())
+  habitId   Int
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  day       String // YYYY-MM-DD
+  createdAt DateTime @default(now())
+
+  @@unique([habitId, day])
+}
+
+/// 记账流水 —— 金额以"分"存储，避免浮点误差
+model LedgerEntry {
+  id        Int      @id @default(autoincrement())
+  kind      String // expense | income
+  cents     Int
+  category  String
+  memo      String?
+  spentOn   String // YYYY-MM-DD
+  createdAt DateTime @default(now())
+
+  @@index([spentOn])
+}
+
+/// 日记 —— 一天可写多篇
+model DiaryEntry {
+  id        Int      @id @default(autoincrement())
+  day       String // YYYY-MM-DD
+  mood      String? // great | good | meh | low | awful
+  heading   String?
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([day])
+}
+
+/// 目标 —— 进度条模型，progressValue 达到 targetValue 即视为达成
+model Goal {
+  id            Int       @id @default(autoincrement())
+  title         String
+  why           String?
+  targetValue   Int       @default(100)
+  progressValue Int       @default(0)
+  unit          String? // 本 / km / 元 …
+  deadline      String? // YYYY-MM-DD
+  stage         String    @default("active") // active | done | archived
+  createdAt     DateTime  @default(now())
+  doneAt        DateTime?
+}
