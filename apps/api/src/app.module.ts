@@ -8,6 +8,12 @@ import { LedgerModule } from "./modules/ledger/ledger.module";
 import { DiaryModule } from "./modules/diary/diary.module";
 import { GoalsModule } from "./modules/goals/goals.module";
 import { MonitorsModule } from "./modules/monitors/monitors.module";
+import { ProjectsModule } from "./modules/projects/projects.module";
+import { NotesModule } from "./modules/notes/notes.module";
+import { RenewalsModule } from "./modules/renewals/renewals.module";
+import { LeadsModule } from "./modules/leads/leads.module";
+import { ReportsModule } from "./modules/reports/reports.module";
+import { BackupModule } from "./modules/backup/backup.module";
 
 @Module({
   imports: [
@@ -20,6 +26,12 @@ import { MonitorsModule } from "./modules/monitors/monitors.module";
     DiaryModule,
     GoalsModule,
     MonitorsModule,
+    ProjectsModule,
+    NotesModule,
+    RenewalsModule,
+    LeadsModule,
+    ReportsModule,
+    BackupModule,
   ],
 })
 export class AppModule {}

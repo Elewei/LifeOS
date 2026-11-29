@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeOS · 新增模块设计稿</title>
+<style>
+/* ============ 设计令牌（:root 可调） ============ */
+:root {
+  --accent: #059669;            /* LifeOS 翠绿 */
+  --accent-soft: rgba(5, 150, 105, .10);
+  --brand-deep: #047857;
+  --amber: #d97706;
+  --amber-soft: rgba(217, 119, 6, .12);
+  --red: #dc2626;
+  --red-soft: rgba(220, 38, 38, .10);
+  --blue: #2563eb;
+
+  --bg: #f7f7f5;
+  --bg-card: #ffffff;
+  --bg-inset: #fafaf8;
+  --border: #e8e6e1;
+  --border-strong: #d8d5cd;
+  --text: #1c1917;
+  --text-2: #57534e;
+  --text-3: #a8a29e;
+
+  --radius: 12px;
+  --radius-s: 8px;
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.12);
+  --shadow-lift: 0 2px 4px rgba(16,24,40,.06), 0 16px 32px -12px rgba(16,24,40,.16);
+
+  --font-display: -apple-system, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --font-body: -apple-system, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --font-num: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+
+  --chart-grid: #ece9e3;
+  --chart-line: #059669;
+  --chart-target: #d97706;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --bg-card: #171a21;
+  --bg-inset: #1c2029;
+  --border: #262a33;
+  --border-strong: #323845;
+  --text: #e7e5e4;
+  --text-2: #a8a29e;
+  --text-3: #6b6560;
+  --accent-soft: rgba(16, 185, 129, .14);
+  --amber-soft: rgba(217, 119, 6, .16);
+  --red-soft: rgba(248, 113, 113, .12);
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 24px -12px rgba(0,0,0,.6);
+  --shadow-lift: 0 2px 4px rgba(0,0,0,.5), 0 16px 32px -12px rgba(0,0,0,.7);
+  --chart-grid: #262a33;
+}
+
+* { box-sizing: border-box; margin: 0; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgba(5,150,105,.25); }
+
+/* ============ 框架 ============ */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 28px; border-bottom: 1px solid var(--border);
+  background: var(--bg-card); position: sticky; top: 0; z-index: 10;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-chip {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 12px; letter-spacing: .5px;
+}
+.brand h1 { font-family: var(--font-display); font-size: 16px; font-weight: 700; }
+.brand .sub { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.topbar-right { display: flex; align-items: center; gap: 14px; }
+.design-tag {
+  font-size: 11px; color: var(--text-3); border: 1px dashed var(--border-strong);
+  padding: 3px 10px; border-radius: 999px;
+}
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--text-2);
+  padding: 6px 12px; border-radius: 8px; font-size: 12px;
+}
+.theme-toggle:hover { border-color: var(--border-strong); color: var(--text); }
+
+/* 屏幕切换 tabs */
+.screen-tabs {
+  display: flex; gap: 6px; padding: 16px 28px 0;
+  max-width: 1280px; margin: 0 auto;
+}
+.screen-tab {
+  padding: 9px 18px; border-radius: 10px 10px 0 0; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--text-2);
+  border: 1px solid transparent; border-bottom: none;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.screen-tab:hover { color: var(--text); background: var(--bg-inset); }
+.screen-tab.active {
+  color: var(--text); background: var(--bg-card); border-color: var(--border);
+  position: relative; top: 1px;
+}
+.screen-tab svg { width: 15px; height: 15px; }
+.screen { max-width: 1280px; margin: 0 auto; padding: 0 28px 48px; display: none; }
+.screen.active { display: block; }
+.screen-frame {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  border-top-left-radius: 0; box-shadow: var(--shadow);
+  min-height: 640px; padding: 24px;
+}
+
+/* ============ 通用组件 ============ */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.card-title { font-size: 13px; font-weight: 700; color: var(--text-2); letter-spacing: .2px; }
+.page-note {
+  font-size: 12px; color: var(--text-3); margin: -10px 0 18px;
+  display: flex; align-items: center; gap: 6px;
+}
+kbd {
+  font-family: var(--font-num); font-size: 11px;
+  border: 1px solid var(--border-strong); border-bottom-width: 2px;
+  border-radius: 4px; padding: 1px 5px; background: var(--bg-inset); color: var(--text-2);
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--border-strong); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--brand-deep); }
+.btn svg { width: 14px; height: 14px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+}
+.badge.buy { background: var(--accent-soft); color: var(--brand-deep); }
+:root[data-theme="dark"] .badge.buy { color: #34d399; }
+.badge.watch { background: var(--amber-soft); color: var(--amber); }
+.badge.high { background: var(--red-soft); color: var(--red); }
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* ============ 监控页 ============ */
+.monitor-grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; }
+.monitor-list { display: flex; flex-direction: column; gap: 10px; }
+.monitor-item {
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  padding: 13px 14px; cursor: pointer; background: var(--bg-card);
+  transition: border-color .15s, box-shadow .15s;
+  display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center;
+}
+.monitor-item:hover { border-color: var(--border-strong); }
+.monitor-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.monitor-item .glyph {
+  width: 36px; height: 36px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+}
+.monitor-item .glyph svg { width: 18px; height: 18px; }
+.monitor-item .name { font-weight: 600; font-size: 13px; }
+.monitor-item .meta { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.monitor-item .price { text-align: right; }
+.monitor-item .price .v { font-size: 16px; font-weight: 700; }
+.monitor-item .price .u { font-size: 11px; color: var(--text-3); }
+
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+.price-hero { display: flex; align-items: baseline; gap: 10px; }
+.price-hero .big { font-family: var(--font-num); font-size: 44px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+.price-hero .unit { color: var(--text-3); font-size: 14px; }
+.price-hero .delta { font-size: 13px; font-weight: 700; }
+.delta.down { color: var(--accent); }
+.delta.up { color: var(--red); }
+.fetch-status { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.fetch-status .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+.chart-wrap { margin: 16px 0 8px; }
+.chart-meta { display: flex; gap: 18px; margin: 10px 2px 0; }
+.chart-meta .m { font-size: 12px; color: var(--text-3); }
+.chart-meta .m b { color: var(--text); font-weight: 700; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 2px; }
+
+.advice {
+  display: flex; gap: 12px; align-items: flex-start;
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  padding: 13px 15px; margin-top: 16px; background: var(--bg-inset);
+}
+.advice .stamp {
+  min-width: 64px; text-align: center; font-weight: 800; font-size: 15px;
+  padding: 7px 10px; border-radius: 8px; letter-spacing: 2px;
+}
+.advice.buy .stamp { background: var(--accent); color: #fff; }
+.advice.watch .stamp { background: var(--amber-soft); color: var(--amber); }
+.advice .reason { font-size: 13px; color: var(--text-2); padding-top: 2px; }
+.advice .reason b { color: var(--text); }
+
+.quick-record {
+  display: flex; gap: 10px; align-items: center; margin-top: 16px;
+  border-top: 1px dashed var(--border); padding-top: 16px;
+}
+.quick-record input {
+  width: 140px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 8px; font-family: var(--font-num); font-size: 14px;
+  background: var(--bg-inset); color: var(--text); outline: none;
+}
+.quick-record input:focus { border-color: var(--accent); }
+.quick-record .hint { font-size: 12px; color: var(--text-3); }
+
+/* ============ 周报月报 ============ */
+.report-period { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.seg { display: inline-flex; background: var(--bg-inset); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
+.seg span { padding: 5px 16px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.seg span.active { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.report-range { font-size: 13px; color: var(--text-2); }
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.kpi {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; box-shadow: var(--shadow);
+}
+.kpi .label { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.kpi .label svg { width: 14px; height: 14px; color: var(--text-3); }
+.kpi .value { font-size: 26px; font-weight: 800; margin-top: 6px; letter-spacing: -.5px; }
+.kpi .trend { font-size: 12px; margin-top: 3px; font-weight: 600; }
+.kpi .trend.good { color: var(--accent); }
+.kpi .trend.bad { color: var(--red); }
+.report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.report-card { padding: 18px; }
+.report-card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.ai-read {
+  grid-column: 1 / -1;
+  border: 1px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) var(--radius);
+  padding: 16px 18px; background: var(--bg-inset);
+  position: relative;
+}
+.ai-read::before {
+  content: ""; position: absolute; top: 0; left: 0;
+  width: 46px; height: 3px; background: var(--accent); border-radius: 0 0 3px 0;
+}
+.ai-read .who { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.ai-read .who svg { width: 13px; height: 13px; }
+.ai-read p { font-size: 13px; color: var(--text-2); }
+.demo-tag { font-size: 10px; color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+
+/* ============ 任务日历 ============ */
+.cal-grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; }
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.cal-title { font-size: 16px; font-weight: 700; }
+.cal-nav { display: flex; gap: 6px; }
+.cal-nav button {
+  width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-2); cursor: pointer; font-size: 14px;
+}
+.cal-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cal-table th { font-size: 11px; color: var(--text-3); font-weight: 600; padding: 6px 8px; text-align: left; }
+.cal-table td {
+  border: 1px solid var(--border); height: 92px; vertical-align: top;
+  padding: 6px 8px; font-size: 12px; position: relative;
+}
+.cal-table td.other { background: var(--bg-inset); color: var(--text-3); }
+.cal-table td .d { font-weight: 600; font-size: 12px; }
+.cal-table td.today .d {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff;
+}
+.task-chip {
+  margin-top: 4px; padding: 2px 7px; border-radius: 5px; font-size: 11px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  border-left: 2px solid;
+}
+.task-chip.high { border-color: var(--red); background: var(--red-soft); }
+.task-chip.normal { border-color: var(--accent); background: var(--accent-soft); }
+.task-chip.low { border-color: var(--border-strong); background: var(--bg-inset); }
+.day-rail h4 { font-size: 13px; margin-bottom: 10px; }
+.day-rail .t {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 13px;
+}
+.day-rail .t .p { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.day-rail .overdue { font-size: 12px; color: var(--red); margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.drag-hint { font-size: 11px; color: var(--text-3); margin-top: 12px; }
+
+/* ============ 健康记录 ============ */
+.health-quick {
+  display: flex; gap: 14px; margin-bottom: 18px;
+  background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; align-items: center;
+}
+.health-quick .q { flex: 1; }
+.health-quick .q .l { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
+.health-quick .q .v { font-size: 20px; font-weight: 800; }
+.health-quick .q .v small { font-size: 12px; font-weight: 500; color: var(--text-3); }
+.health-quick .divider { width: 1px; align-self: stretch; background: var(--border); }
+.health-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.health-card { padding: 18px; }
+.insight-strip {
+  margin-top: 14px; display: flex; gap: 10px; align-items: center;
+  font-size: 13px; color: var(--text-2);
+  border: 1px solid var(--border); border-radius: var(--radius-s); padding: 12px 16px; background: var(--bg-inset);
+}
+.insight-strip svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+
+.foot-note {
+  max-width: 1280px; margin: 0 auto; padding: 0 28px 40px;
+  font-size: 12px; color: var(--text-3);
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-chip">LIFE</span>
+    <div>
+      <h1>LifeOS · 新增模块设计稿</h1>
+      <div class="sub">监控 · 周报月报 · 任务日历 · 健康记录 —— 翠绿主题 / Linear 风</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="design-tag">设计稿 · 数据均为标注示例</span>
+    <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span id="themeLabel">暗色</span>
+    </button>
+  </div>
+</header>
+
+<nav class="screen-tabs" data-od-id="screen-tabs">
+  <div class="screen-tab active" data-screen="monitor" onclick="showScreen('monitor')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    数值监控
+  </div>
+  <div class="screen-tab" data-screen="report" onclick="showScreen('report')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 17v-6M13 17V7M18 17v-3"/></svg>
+    周报月报
+  </div>
+  <div class="screen-tab" data-screen="calendar" onclick="showScreen('calendar')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+    任务日历
+  </div>
+  <div class="screen-tab" data-screen="health" onclick="showScreen('health')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></svg>
+    健康记录
+  </div>
+</nav>
+
+<!-- ================= 屏幕一：数值监控 ================= -->
+<section class="screen active" id="screen-monitor" data-od-id="screen-monitor">
+  <div class="screen-frame">
+    <div class="page-note">
+      <span>你定义要盯的东西（硬盘价格、金价、体重……），LifeOS 定期采集并告诉你什么时候该出手。</span>
+      <span><kbd>N</kbd> 快速记录当前价</span>
+    </div>
+    <div class="monitor-grid">
+      <div class="monitor-list" data-od-id="monitor-list">
+        <div class="card-title" style="margin-bottom:2px">监控项 · 3</div>
+
+        <div class="monitor-item" onclick="selMonitor(0)">
+          <div class="glyph" style="background:var(--accent-soft);color:var(--accent)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h.01M18 10v4"/></svg>
+          </div>
+          <div>
+            <div class="name">希捷 Exos 22TB 企业盘</div>
+            <div class="meta">京东自营 · 每 60 分钟抓取</div>
+          </div>
+          <div class="price"><div class="v num">¥2,899</div><div class="u">目标 ¥2,600</div></div>
+        </div>
+
+        <div class="monitor-item" onclick="selMonitor(1)">
+          <div class="glyph" style="background:var(--amber-soft);color:var(--amber)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h3.5a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15"/></svg>
+          </div>
+          <div>
+            <div class="name">黄金 积存金 · 克价</div>
+            <div class="meta">银行 API · 每 30 分钟抓取</div>
+          </div>
+          <div class="price"><div class="v num">¥612</div><div class="u">目标 ¥580</div></div>
+        </div>
+
+        <div class="monitor-item" onclick="selMonitor(2)">
+          <div class="glyph" style="background:var(--red-soft);color:var(--red)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
+          </div>
+          <div>
+            <div class="name">官翻 16TB（第三方）</div>
+            <div class="meta">手动记录 · 已触发买入</div>
+          </div>
+          <div class="price"><div class="v num">¥1,749</div><div class="u">目标 ¥1,800</div></div>
+        </div>
+
+        <button class="btn" style="justify-content:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          新建监控项
+        </button>
+      </div>
+
+      <div class="card" style="padding:20px 22px" data-od-id="monitor-detail">
+        <div class="detail-head">
+          <div>
+            <div style="font-size:15px;font-weight:700" id="mdName">希捷 Exos 22TB 企业盘</div>
+            <div class="fetch-status"><span class="live"></span><span id="mdFetch">42 分钟前自动抓取 · 京东自营 · 抓取成功</span></div>
+          </div>
+          <span class="badge watch" id="mdBadge"><span class="dot"></span>观望 · 接近低位</span>
+        </div>
+
+        <div class="price-hero">
+          <span class="big num" id="mdPrice">2,899</span>
+          <span class="unit" id="mdUnit">元 / 台</span>
+          <span class="delta down" id="mdDelta">↓ 3.2% · 近 14 天</span>
+        </div>
+
+        <div class="chart-wrap">
+          <svg viewBox="0 0 760 240" width="100%" height="240">
+            <!-- 网格 -->
+            <g stroke="var(--chart-grid)" stroke-width="1">
+              <line x1="40" y1="30" x2="740" y2="30"/><line x1="40" y1="90" x2="740" y2="90"/>
+              <line x1="40" y1="150" x2="740" y2="150"/><line x1="40" y1="210" x2="740" y2="210"/>
+            </g>
+            <g font-size="11" fill="var(--text-3)" font-family="var(--font-num)">
+              <text x="6" y="34">3,000</text><text x="6" y="94">2,850</text>
+              <text x="6" y="154">2,700</text><text x="6" y="214">2,550</text>
+            </g>
+            <!-- 目标价虚线 -->
+            <line x1="40" y1="186" x2="740" y2="186" stroke="var(--chart-target)" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="700" y="180" font-size="11" fill="var(--chart-target)" font-family="var(--font-num)">目标 2,600</text>
+            <!-- 价格折线：高位回落 -->
+            <polyline fill="none" stroke="var(--chart-line)" stroke-width="2.2" stroke-linejoin="round"
+              points="40,60 105,74 170,66 235,96 300,88 365,118 430,104 495,138 560,126 625,150 690,144 740,158"/>
+            <!-- 最新点 -->
+            <circle cx="740" cy="158" r="4.5" fill="var(--chart-line)"/>
+            <circle cx="740" cy="158" r="8" fill="none" stroke="var(--chart-line)" stroke-opacity=".3" stroke-width="2"/>
+          </svg>
+          <div class="chart-meta">
+            <div class="legend"><span><i style="background:var(--chart-line)"></i>价格走势（90 天）</span><span><i style="background:var(--chart-target)"></i>目标价</span></div>
+            <div class="m">最低 <b class="num">2,742</b></div>
+            <div class="m">最高 <b class="num">3,099</b></div>
+            <div class="m">均值 <b class="num">2,913</b></div>
+            <div class="m">样本 <b class="num">41</b> <span class="demo-tag">示例数据</span></div>
+          </div>
+        </div>
+
+        <div class="advice watch" data-od-id="monitor-advice">
+          <div class="stamp">观 望</div>
+          <div class="reason">
+            <b>还没到出手的时候。</b>当前 2,899 距目标价 2,600 还差 11.5%，但已处于近 90 天 22% 低分位、
+            且趋势下行——LifeOS 会在跌破 2,600 的第一时间通知你，也可以现在分批建仓。
+          </div>
+        </div>
+
+        <div class="quick-record">
+          <input placeholder="记一笔当前价" aria-label="当前价">
+          <button class="btn primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            记录
+          </button>
+          <button class="btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.8 1 6.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg>
+            立即抓取
+          </button>
+          <span class="hint">抓取失败时（电商反爬），手动记一笔同样计入走势</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 屏幕二：周报月报 ================= -->
+<section class="screen" id="screen-report" data-od-id="screen-report">
+  <div class="screen-frame">
+    <div class="page-note"><span>每周日晚上自动生成，任务、习惯、账单、心情一页看完——AI 只做解读，不做评判。</span></div>
+
+    <div class="report-period">
+      <div class="seg"><span class="active">本周</span><span>本月</span><span>自定义</span></div>
+      <div class="report-range">11 月 23 日 – 11 月 29 日 · 第 48 周</div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18"/></svg>任务完成</div>
+        <div class="value num">18<span style="font-size:14px;color:var(--text-3);font-weight:600"> / 22</span></div>
+        <div class="trend good">完成率 82% · 比上周 +9%</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>习惯打卡</div>
+        <div class="value num">87<span style="font-size:14px;color:var(--text-3);font-weight:600">%</span></div>
+        <div class="trend good">最佳连击：早睡 14 天</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h3.5"/></svg>本周支出</div>
+        <div class="value num">¥2,340</div>
+        <div class="trend bad">比周均 +18%（含一台显示器）</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>心情均值</div>
+        <div class="value">🙂<span style="font-size:15px;color:var(--text-3);font-weight:600;margin-left:6px">不错</span></div>
+        <div class="trend good">5 天记录 · 无低谷日</div>
+      </div>
+    </div>
+
+    <div class="report-grid">
+      <div class="card report-card" data-od-id="report-habits">
+        <div class="head"><span class="card-title">习惯打卡 · 本周</span><span class="badge buy"><span class="dot"></span>全部达标</span></div>
+        <svg viewBox="0 0 360 150" width="100%" height="150">
+          <g font-size="11" fill="var(--text-3)">
+            <text x="0" y="24">早睡 23:30</text><text x="0" y="62">阅读 30 分钟</text><text x="0" y="100">运动</text>
+          </g>
+          <g>
+            <!-- 7 列打卡格：filled = accent -->
+            <g><rect x="110" y="12" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="142" y="12" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="174" y="12" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="206" y="12" width="26" height="18" rx="4" fill="var(--accent)" opacity=".35"/><rect x="238" y="12" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="270" y="12" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="302" y="12" width="26" height="18" rx="4" fill="var(--accent)"/></g>
+            <g><rect x="110" y="50" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="142" y="50" width="26" height="18" rx="4" fill="var(--accent)" opacity=".35"/><rect x="174" y="50" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="206" y="50" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="238" y="50" width="26" height="18" rx="4" fill="var(--accent)" opacity=".35"/><rect x="270" y="50" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="302" y="50" width="26" height="18" rx="4" fill="var(--accent)"/></g>
+            <g><rect x="110" y="88" width="26" height="18" rx="4" fill="var(--accent)" opacity=".35"/><rect x="142" y="88" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="174" y="88" width="26" height="18" rx="4" fill="var(--accent)"/><rect x="206" y="88" width="26" height="18" rx="4" fill="var(--accent)" opacity=".35"/><rect x="238" y="88" width="26" height="18" rx="4" fill="var(--accent)"/></g>
+          </g>
+          <g font-size="11" fill="var(--text-3)">
+            <text x="112" y="134">一</text><text x="144" y="134">二</text><text x="176" y="134">三</text><text x="208" y="134">四</text><text x="240" y="134">五</text><text x="272" y="134">六</text><text x="304" y="134">日</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="card report-card" data-od-id="report-expense">
+        <div class="head"><span class="card-title">支出 vs 近 8 周均值</span><span class="num" style="font-size:12px;color:var(--text-3)">周均 ¥1,983</span></div>
+        <svg viewBox="0 0 360 150" width="100%" height="150">
+          <g stroke="var(--chart-grid)" stroke-width="1">
+            <line x1="30" y1="20" x2="345" y2="20"/><line x1="30" y1="70" x2="345" y2="70"/><line x1="30" y1="120" x2="345" y2="120"/>
+          </g>
+          <line x1="30" y1="78" x2="345" y2="78" stroke="var(--chart-target)" stroke-width="1.3" stroke-dasharray="5 4"/>
+          <g fill="var(--chart-line)" opacity=".85">
+            <rect x="42" y="92" width="26" height="28" rx="4"/>
+            <rect x="86" y="80" width="26" height="40" rx="4"/>
+            <rect x="130" y="98" width="26" height="22" rx="4"/>
+            <rect x="174" y="72" width="26" height="48" rx="4"/>
+            <rect x="218" y="88" width="26" height="32" rx="4"/>
+            <rect x="262" y="84" width="26" height="36" rx="4"/>
+          </g>
+          <rect x="306" y="30" width="26" height="90" rx="4" fill="var(--amber)"/>
+          <g font-size="10" fill="var(--text-3)" font-family="var(--font-num)">
+            <text x="46" y="138">W41</text><text x="90" y="138">W42</text><text x="134" y="138">W43</text><text x="178" y="138">W44</text><text x="222" y="138">W45</text><text x="266" y="138">W46</text><text x="308" y="138">W47</text>
+          </g>
+          <text x="312" y="26" font-size="11" fill="var(--amber)" font-family="var(--font-num)">2,340</text>
+        </svg>
+      </div>
+
+      <div class="card report-card" data-od-id="report-tasks">
+        <div class="head"><span class="card-title">每日任务完成</span></div>
+        <svg viewBox="0 0 360 110" width="100%" height="110">
+          <g fill="var(--accent)">
+            <rect x="36" y="58" width="12" height="36" rx="3"/><rect x="84" y="44" width="12" height="50" rx="3"/>
+            <rect x="132" y="36" width="12" height="58" rx="3"/><rect x="180" y="66" width="12" height="28" rx="3"/>
+            <rect x="228" y="28" width="12" height="66" rx="3"/><rect x="276" y="50" width="12" height="44" rx="3"/>
+          </g>
+          <g fill="var(--border-strong)">
+            <rect x="52" y="70" width="12" height="24" rx="3"/><rect x="100" y="80" width="12" height="14" rx="3"/>
+            <rect x="148" y="72" width="12" height="22" rx="3"/><rect x="196" y="76" width="12" height="18" rx="3"/>
+            <rect x="292" y="62" width="12" height="32" rx="3"/>
+          </g>
+          <g font-size="10" fill="var(--text-3)">
+            <text x="38" y="106">一</text><text x="86" y="106">二</text><text x="134" y="106">三</text><text x="182" y="106">四</text><text x="230" y="106">五</text><text x="278" y="106">六</text><text x="326" y="106">日</text>
+          </g>
+        </svg>
+        <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>已完成 18</span><span><i style="background:var(--border-strong)"></i>未完成 4（其中 2 笔顺延）</span></div>
+      </div>
+
+      <div class="card report-card" data-od-id="report-mood">
+        <div class="head"><span class="card-title">心情曲线</span></div>
+        <svg viewBox="0 0 360 110" width="100%" height="110">
+          <g stroke="var(--chart-grid)" stroke-width="1"><line x1="20" y1="20" x2="345" y2="20"/><line x1="20" y1="55" x2="345" y2="55"/><line x1="20" y1="90" x2="345" y2="90"/></g>
+          <polyline fill="none" stroke="var(--accent)" stroke-width="2.2" points="30,48 80,34 130,55 180,41 230,62 280,34 330,41"/>
+          <g fill="var(--accent)"><circle cx="30" cy="48" r="3.5"/><circle cx="80" cy="34" r="3.5"/><circle cx="130" cy="55" r="3.5"/><circle cx="180" cy="41" r="3.5"/><circle cx="230" cy="62" r="3.5"/><circle cx="280" cy="34" r="3.5"/><circle cx="330" cy="41" r="3.5"/></g>
+        </svg>
+        <div style="font-size:12px;color:var(--text-3);margin-top:8px">周四低点对应加班日晚归；周末回升</div>
+      </div>
+
+      <div class="ai-read" data-od-id="report-ai">
+        <div class="who">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9.5" cy="13" r="1.2"/><circle cx="14.5" cy="13" r="1.2"/><path d="M12 7V4M8 4h8"/></svg>
+          LifeOS 周解读 <span class="demo-tag">示例文案</span>
+        </div>
+        <p>
+          这周你把 82% 的任务清掉了，比上周稳。值得注意的是：支出的大头是一台显示器（¥1,459，购物类占本周 62%）——
+          它已经在你的监控清单里，等跌破目标价再更新设备也不迟。习惯方面「早睡」连击到 14 天，
+          是目前最长的一条；唯一没达标的是周四的运动，恰好和加班撞车。下周可以试着把运动挪到早晨。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 屏幕三：任务日历 ================= -->
+<section class="screen" id="screen-calendar" data-od-id="screen-calendar">
+  <div class="screen-frame">
+    <div class="page-note"><span>任务按截止日铺在月历上，哪天堆多了一眼可见；拖到别的日期即改期。</span></div>
+    <div class="cal-grid">
+      <div>
+        <div class="cal-head">
+          <div class="cal-title">2026 年 11 月</div>
+          <div class="cal-nav">
+            <button>‹</button><button>›</button>
+          </div>
+        </div>
+        <table class="cal-table">
+          <tr><th>周一</th><th>周二</th><th>周三</th><th>周四</th><th>周五</th><th>周六</th><th>周日</th></tr>
+          <tr>
+            <td class="other"><span class="d">26</span></td>
+            <td class="other"><span class="d">27</span></td>
+            <td class="other"><span class="d">28</span></td>
+            <td class="other"><span class="d">29</span></td>
+            <td class="other"><span class="d">30</span></td>
+            <td><span class="d">1</span></td>
+            <td><span class="d">2</span></td>
+          </tr>
+          <tr>
+            <td><span class="d">3</span></td>
+            <td><span class="d">4</span><div class="task-chip normal">体检报告领取</div></td>
+            <td><span class="d">5</span></td>
+            <td><span class="d">6</span>
+              <div class="task-chip high">交房租</div>
+              <div class="task-chip normal">牙医复诊</div>
+            </td>
+            <td><span class="d">7</span></td>
+            <td><span class="d">8</span><div class="task-chip low">给爸妈打电话</div></td>
+            <td><span class="d">9</span></td>
+          </tr>
+          <tr>
+            <td><span class="d">10</span><div class="task-chip high">项目评审材料</div></td>
+            <td><span class="d">11</span></td>
+            <td><span class="d">12</span><div class="task-chip normal">还信用卡</div></td>
+            <td><span class="d">13</span></td>
+            <td><span class="d">14</span></td>
+            <td><span class="d">15</span><div class="task-chip normal">朋友婚礼 · 出席</div></td>
+            <td><span class="d">16</span></td>
+          </tr>
+          <tr>
+            <td><span class="d">17</span></td>
+            <td><span class="d">18</span><div class="task-chip high">护照续签递交</div></td>
+            <td><span class="d">19</span></td>
+            <td><span class="d">20</span><div class="task-chip normal">季度个税核对</div></td>
+            <td><span class="d">21</span></td>
+            <td><span class="d">22</span></td>
+            <td><span class="d">23</span></td>
+          </tr>
+          <tr>
+            <td><span class="d">24</span></td>
+            <td><span class="d">25</span></td>
+            <td><span class="d">26</span><div class="task-chip normal">年终体检预约</div></td>
+            <td class="today"><span class="d">27</span>
+              <div class="task-chip high">提交监控模块评审</div>
+              <div class="task-chip low">买周日下午菜</div>
+            </td>
+            <td><span class="d">28</span></td>
+            <td><span class="d">29</span></td>
+            <td><span class="d">30</span><div class="task-chip low">整理相册备份</div></td>
+          </tr>
+        </table>
+        <div class="drag-hint">拖动任务条到其他日期 = 改期 · 点击任务条 = 详情与备注</div>
+      </div>
+
+      <div class="card day-rail" style="padding:16px" data-od-id="calendar-day-rail">
+        <h4>11 月 27 日 · 今天</h4>
+        <div class="t"><span class="p" style="background:var(--red)"></span>提交监控模块评审<span style="margin-left:auto;color:var(--text-3);font-size:11px">今天</span></div>
+        <div class="t"><span class="p" style="background:var(--border-strong)"></span>买周日下午菜<span style="margin-left:auto;color:var(--text-3);font-size:11px">今天</span></div>
+        <div style="margin-top:12px"><button class="btn primary" style="width:100%;justify-content:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          在这天加一条任务
+        </button></div>
+        <div class="overdue">已逾期 2 条：「报销发票提交」（11/20）、「归还借书」（11/24）—— 点击批量顺延到本周。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 屏幕四：健康记录 ================= -->
+<section class="screen" id="screen-health" data-od-id="screen-health">
+  <div class="screen-frame">
+    <div class="page-note"><span>每天一行：体重、运动、睡眠。数据可以手动记，也可以从手表的 JSON 接口自动采集。</span></div>
+
+    <div class="health-quick" data-od-id="health-quick">
+      <div class="q">
+        <div class="l">今日体重</div>
+        <div class="v num">72.4 <small>kg</small></div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          <button class="btn" style="padding:4px 10px;font-size:12px">−0.1</button>
+          <button class="btn" style="padding:4px 10px;font-size:12px">+0.1</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="q">
+        <div class="l">今日运动</div>
+        <div class="v num">45 <small>分钟 · 慢跑</small></div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          <button class="btn primary" style="padding:4px 12px;font-size:12px">跑步</button>
+          <button class="btn" style="padding:4px 12px;font-size:12px">力量</button>
+          <button class="btn" style="padding:4px 12px;font-size:12px">骑行</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="q">
+        <div class="l">昨晚睡眠</div>
+        <div class="v num">7.5 <small>小时</small></div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text-3)">23:40 – 07:10 · 深睡占比 22%</div>
+      </div>
+    </div>
+
+    <div class="health-grid">
+      <div class="card health-card" data-od-id="health-weight">
+        <div class="head" style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="card-title">体重 · 90 天</span><span class="num" style="font-size:12px;color:var(--text-3)">−2.6 kg</span></div>
+        <svg viewBox="0 0 300 130" width="100%" height="130">
+          <g stroke="var(--chart-grid)" stroke-width="1"><line x1="26" y1="25" x2="290" y2="25"/><line x1="26" y1="65" x2="290" y2="65"/><line x1="26" y1="105" x2="290" y2="105"/></g>
+          <polyline fill="none" stroke="var(--chart-line)" stroke-width="2.2" stroke-linejoin="round"
+            points="26,44 60,52 94,47 128,60 162,55 196,68 230,63 264,74 290,70"/>
+          <circle cx="290" cy="70" r="4" fill="var(--chart-line)"/>
+          <g font-size="10" fill="var(--text-3)" font-family="var(--font-num)"><text x="6" y="29">75</text><text x="6" y="109">71</text></g>
+        </svg>
+      </div>
+      <div class="card health-card" data-od-id="health-exercise">
+        <div class="head" style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="card-title">运动 · 本周分钟</span><span class="num" style="font-size:12px;color:var(--text-3)">目标 150</span></div>
+        <svg viewBox="0 0 300 130" width="100%" height="130">
+          <g fill="var(--accent)" opacity=".9">
+            <rect x="30" y="60" width="24" height="50" rx="5"/><rect x="71" y="80" width="24" height="30" rx="5"/>
+            <rect x="112" y="45" width="24" height="65" rx="5"/><rect x="153" y="90" width="24" height="20" rx="5"/>
+            <rect x="194" y="70" width="24" height="40" rx="5"/>
+          </g>
+          <rect x="235" y="38" width="24" height="72" rx="5" fill="var(--accent)"/>
+          <rect x="276" y="95" width="24" height="15" rx="5" fill="var(--border-strong)"/>
+          <g font-size="10" fill="var(--text-3)"><text x="34" y="126">一</text><text x="75" y="126">二</text><text x="116" y="126">三</text><text x="157" y="126">四</text><text x="198" y="126">五</text><text x="239" y="126">六</text><text x="280" y="126">日</text></g>
+        </svg>
+      </div>
+      <div class="card health-card" data-od-id="health-sleep">
+        <div class="head" style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="card-title">睡眠 · 近 14 天</span><span class="num" style="font-size:12px;color:var(--text-3)">均值 7.2h</span></div>
+        <svg viewBox="0 0 300 130" width="100%" height="130">
+          <g stroke="var(--chart-grid)" stroke-width="1"><line x1="26" y1="30" x2="290" y2="30"/><line x1="26" y1="70" x2="290" y2="70"/><line x1="26" y1="110" x2="290" y2="110"/></g>
+          <polyline fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linejoin="round"
+            points="26,58 47,66 68,50 89,74 110,58 131,82 152,66 173,58 194,90 215,74 236,58 257,66 278,50 290,58"/>
+          <line x1="26" y1="70" x2="290" y2="70" stroke="var(--chart-target)" stroke-width="1.3" stroke-dasharray="5 4"/>
+          <text x="240" y="64" font-size="10" fill="var(--chart-target)">目标 7.5h</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="insight-strip" data-od-id="health-insight">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg>
+      <span>本周运动 240 分钟、达标 160%；体重连续三周缓降。睡眠在「加班日」后明显缩短——把早睡闹钟再提前 20 分钟试试。</span>
+      <span class="demo-tag" style="margin-left:auto">示例数据</span>
+    </div>
+  </div>
+</section>
+
+<div class="foot-note">LifeOS 新增模块设计稿 · 共 4 屏 · 数据均为标注示例 · 支持亮 / 暗主题切换（右上角） · 主题色与圆角等令牌在 ：root 可调</div>
+
+<script>
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
+  document.querySelectorAll('.screen-tab').forEach(function (t) { t.classList.toggle('active', t.dataset.screen === name); });
+}
+function toggleTheme() {
+  var root = document.documentElement;
+  var dark = root.getAttribute('data-theme') === 'dark';
+  root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('themeLabel').textContent = dark ? '暗色' : '亮色';
+}
+function selMonitor(i) {
+  document.querySelectorAll('.monitor-item').forEach(function (el, idx) {
+    el.classList.toggle('selected', idx === i);
+  });
+}
+/* 键盘快捷键 N：聚焦监控页的记录输入 */
+document.addEventListener('keydown', function (e) {
+  if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    showScreen('monitor');
+    var input = document.querySelector('.quick-record input');
+    if (input) input.focus();
+  }
+});
+</script>
+</body>
+</html>

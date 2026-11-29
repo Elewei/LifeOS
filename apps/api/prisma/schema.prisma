@@ -20,12 +20,31 @@ model Task {
   priority  String    @default("normal") // low | normal | high
   tag       String?
   dueDay    String? // YYYY-MM-DD
+  projectId Int?
+  project   Project?  @relation(fields: [projectId], references: [id])
   doneAt    DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@index([doneAt, createdAt])
   @@index([dueDay])
+}
+
+/// 项目 —— 轻量项目档案：状态 + 下一步 + 入口（调研报告 §6.1-2）
+model Project {
+  id         Int       @id @default(autoincrement())
+  name       String
+  status     String    @default("active") // idea | active | paused | done
+  nextAction String? // 下一步是什么
+  dueDay     String? // YYYY-MM-DD
+  entryUrl   String? // 仓库 / 站点 / 后台入口
+  note       String?
+  createdAt  DateTime  @default(now())
+  tasks      Task[]
+  ledgerEntries LedgerEntry[]
+  leads      Lead[]
+
+  @@index([status])
 }
 
 /// 习惯 —— daily 每日打卡；weekly 按 weeklyGoal 次/周
@@ -53,17 +72,76 @@ model HabitCheck {
   @@unique([habitId, day])
 }
 
-/// 记账流水 —— 金额以"分"存储，避免浮点误差
+/// 记账流水 —— 金额以"分"存储，避免浮点误差；可挂到项目（按项目收支）
 model LedgerEntry {
   id        Int      @id @default(autoincrement())
   kind      String // expense | income
   cents     Int
   category  String
   memo      String?
+  projectId Int?
+  project   Project? @relation(fields: [projectId], references: [id])
   spentOn   String // YYYY-MM-DD
   createdAt DateTime @default(now())
 
   @@index([spentOn])
+}
+
+/// 知识笔记 —— 一等模块：收件箱 / 标签 / Markdown 正文（调研报告 §6.1-3）
+model Note {
+  id        Int      @id @default(autoincrement())
+  title     String
+  body      String
+  tags      String? // 逗号分隔
+  inbox     Boolean  @default(true) // 收件箱：未沉淀
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([inbox, updatedAt])
+}
+
+/// 到期提醒 —— 域名 / 证书 / 订阅 / 合同 / 开发者账号（调研报告 §6.2-1）
+model Renewal {
+  id               Int      @id @default(autoincrement())
+  name             String
+  category         String   @default("subscription") // domain | cert | subscription | contract | account | other
+  dueDay           String // YYYY-MM-DD
+  remindDaysBefore Int      @default(30)
+  cycleDays        Int? // 周期性年付等：完成后 +cycleDays 顺延
+  note             String?
+  createdAt        DateTime @default(now())
+
+  @@index([dueDay])
+}
+
+/// 线索 —— 轻量客户跟进：谁 / 关联项目 / 最近跟进 / 下次动作 / 金额（调研报告 §6.2-2）
+model Lead {
+  id           Int      @id @default(autoincrement())
+  name         String // 谁
+  source       String? // 来自哪里
+  projectId    Int?
+  project      Project? @relation(fields: [projectId], references: [id])
+  lastTouchDay String? // 最近跟进 YYYY-MM-DD
+  nextAction   String? // 下次动作
+  amountCents  Int? // 涉及金额（分）
+  status       String   @default("open") // open | won | lost
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([status])
+}
+
+/// 复盘 —— 周 / 月：机器聚合数据，人写判断（调研报告 §6.2-4）
+model Reflection {
+  id        Int      @id @default(autoincrement())
+  periodKey String // "2026-W48" | "2026-11"
+  kind      String // weekly | monthly
+  content   String // 人的判断
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([periodKey, kind])
 }
 
 /// 日记 —— 一天可写多篇

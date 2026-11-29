@@ -17,7 +17,7 @@ export class OverviewController {
     const month = localMonth();
     const todayStart = new Date(`${today}T00:00:00`);
 
-    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive] =
+    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive, expiringRenewals, inboxNotes, activeProjects] =
       await Promise.all([
         this.db.task.findMany({
           where: { doneAt: null },
@@ -37,6 +37,10 @@ export class OverviewController {
         this.db.goal.findMany({ where: { stage: "active" }, orderBy: { id: "desc" } }),
         this.monitors.buyAlerts(),
         this.db.monitorItem.count({ where: { status: "active" } }),
+        // LifeOS 补充：到期提醒（30 天窗口）/ 收件箱 / 进行中项目
+        this.db.renewal.findMany({ where: { dueDay: { gte: today, lte: lifeDayShift(today, 30) } }, orderBy: { dueDay: "asc" } }),
+        this.db.note.count({ where: { inbox: true } }),
+        this.db.project.findMany({ where: { status: { in: ["active", "idea"] } }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, name: true, status: true, nextAction: true } }),
       ]);
 
     // priority 是字符串，SQLite 字典序不符合业务顺序，按秩排
@@ -80,8 +84,23 @@ export class OverviewController {
         percent: Math.min(100, Math.round((g.progressValue / g.targetValue) * 100)),
       })),
       monitors: { alerts: monitorAlerts, activeCount: monitorActive },
+      lifeos: {
+        renewalsExpiring: expiringRenewals.map((r) => ({ id: r.id, name: r.name, category: r.category, dueDay: r.dueDay })),
+        inboxNotes: inboxNotes,
+        projects: activeProjects,
+      },
     };
   }
+}
+
+/** lifeDayShift 依赖：本地时区日期偏移 */
+function lifeDayShift(day: string, delta: number): string {
+  const d = new Date(`${day}T00:00:00`);
+  d.setDate(d.getDate() + delta);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 
 function monthEnd(month: string): string {
