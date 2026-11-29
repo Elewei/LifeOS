@@ -118,4 +118,60 @@ export interface OverviewToday {
     deadline?: string | null;
     percent: number;
   }[];
+  monitors: {
+    activeCount: number;
+    alerts: {
+      id: number;
+      name: string;
+      emoji: string;
+      value: number;
+      targetValue: number;
+      unit?: string | null;
+      reason: string;
+    }[];
+  };
+}
+
+/* ---------------- 监控 ---------------- */
+
+export type MonitorSignal = "buy" | "watch" | "high" | "none" | "empty";
+
+export interface MonitorAdvice {
+  signal: MonitorSignal;
+  label: string;
+  reason: string;
+  trend: "up" | "down" | "flat" | "unknown";
+}
+
+export interface MonitorPoint {
+  value: number;
+  takenAt: string;
+}
+
+export interface MonitorItem {
+  id: number;
+  name: string;
+  emoji: string;
+  unit?: string | null;
+  rule: "below" | "above";
+  targetValue?: number | null;
+  source: "manual" | "url";
+  fetchUrl?: string | null;
+  fetchPath?: string | null;
+  fetchHeaders?: string | null;
+  intervalMin: number;
+  status: "active" | "paused";
+  lastFetchedAt?: string | null;
+  lastError?: string | null;
+  note?: string | null;
+  currentValue?: number | null;
+  lastRecordAt?: string | null;
+  spark: MonitorPoint[];
+  advice: MonitorAdvice;
+}
+
+export interface MonitorHistory {
+  samples: { id: number; value: number; takenAt: string; source: string; memo?: string | null }[];
+  stats: { count: number; current?: number | null; min?: number | null; max?: number | null; avg?: number | null };
+  advice: MonitorAdvice;
 }

@@ -265,6 +265,43 @@ export function TodayPage() {
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没写过日记" />
             )}
           </section>
+
+          {/* 监控提醒：有买入信号时置顶展示 */}
+          <section
+            className="card-modern cursor-pointer p-5 card-hover"
+            onClick={() => navigate("/monitors")}
+          >
+            <header className="mb-3 flex items-center justify-between">
+              <Typography.Text strong className="text-[15px]">
+                监控提醒
+              </Typography.Text>
+              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+            </header>
+            {data.monitors.alerts.length === 0 ? (
+              <Typography.Text type="secondary" className="text-[13px]">
+                {data.monitors.activeCount > 0
+                  ? `${data.monitors.activeCount} 个监控在盯，暂时不需要出手`
+                  : "还没有监控项，比如盯一下硬盘价格"}
+              </Typography.Text>
+            ) : (
+              <ul className="flex flex-col gap-2.5">
+                {data.monitors.alerts.slice(0, 3).map((a) => (
+                  <li key={a.id} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5" style={{ background: "rgba(16,185,129,0.1)" }}>
+                    <span className="text-lg">{a.emoji}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-medium">
+                        {a.name}
+                        <span className="tabular-nums ml-2" style={{ color: "#059669" }}>
+                          {a.value} / 目标 {a.targetValue} {a.unit ?? ""}
+                        </span>
+                      </div>
+                      <div className="text-xs text-neutral-500">建议买入 · {a.reason}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
     </div>

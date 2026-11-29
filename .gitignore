@@ -4,6 +4,7 @@ node_modules/
 # builds
 dist/
 build/
+*.tsbuildinfo
 
 # databases — 本地数据不入库
 *.db

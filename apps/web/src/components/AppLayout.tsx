@@ -4,6 +4,7 @@ import {
   AimOutlined,
   BookOutlined,
   CheckSquareOutlined,
+  EyeOutlined,
   FireOutlined,
   MoonOutlined,
   SunOutlined,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
     children: [
       { key: "/ledger", icon: <WalletOutlined />, label: "记账" },
       { key: "/diary", icon: <BookOutlined />, label: "日记" },
+      { key: "/monitors", icon: <EyeOutlined />, label: "监控" },
     ],
   },
   {
@@ -43,6 +45,7 @@ const TITLES: Record<string, string> = {
   "/habits": "习惯打卡 · LifeOS",
   "/ledger": "记账 · LifeOS",
   "/diary": "日记 · LifeOS",
+  "/monitors": "监控提醒 · LifeOS",
   "/goals": "目标进度 · LifeOS",
 };
 

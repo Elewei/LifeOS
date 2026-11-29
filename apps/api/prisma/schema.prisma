@@ -92,3 +92,42 @@ model Goal {
   createdAt     DateTime  @default(now())
   doneAt        DateTime?
 }
+
+/// 监控项 —— 手动记录或定时抓取 JSON 源的数值序列（如硬盘价格）
+model MonitorItem {
+  id             Int       @id @default(autoincrement())
+  name           String
+  emoji          String    @default("👁")
+  unit           String? // 元/TB · 元/克 · CNY …
+  /// 买入规则：below=低于目标值时买入，above=高于目标值时买入
+  rule           String    @default("below") // below | above
+  targetValue    Float?
+  /// manual=手动记录 / url=定时抓取 JSON
+  source         String    @default("manual") // manual | url
+  fetchUrl       String?
+  fetchPath      String? // JSON 点路径，如 data.price
+  fetchHeaders   String? // 多行 "Key: value"，SQLite 不用 JSON 列
+  intervalMin    Int       @default(60)
+  status         String    @default("active") // active | paused
+  lastFetchedAt  DateTime?
+  lastError      String?
+  note           String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  samples        MonitorSample[]
+
+  @@index([status, source])
+}
+
+/// 监控数据点
+model MonitorSample {
+  id       Int      @id @default(autoincrement())
+  itemId   Int
+  item     MonitorItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  value    Float
+  takenAt  DateTime @default(now())
+  source   String   @default("manual") // manual | auto
+  memo     String?
+
+  @@index([itemId, takenAt])
+}

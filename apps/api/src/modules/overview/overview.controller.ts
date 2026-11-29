@@ -1,11 +1,15 @@
 import { Controller, Get } from "@nestjs/common";
 import { centsToYuan, firstDayOfMonth, localDay, localMonth } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
+import { MonitorsService } from "../monitors/monitors.service";
 
 /** 今日仪表盘：一次请求拿齐首页全部数据 */
 @Controller("overview")
 export class OverviewController {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly monitors: MonitorsService,
+  ) {}
 
   @Get("today")
   async today() {
@@ -13,7 +17,7 @@ export class OverviewController {
     const month = localMonth();
     const todayStart = new Date(`${today}T00:00:00`);
 
-    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals] =
+    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive] =
       await Promise.all([
         this.db.task.findMany({
           where: { doneAt: null },
@@ -31,6 +35,8 @@ export class OverviewController {
         this.db.ledgerEntry.findMany({ where: { spentOn: today } }),
         this.db.diaryEntry.findFirst({ orderBy: [{ day: "desc" }, { id: "desc" }] }),
         this.db.goal.findMany({ where: { stage: "active" }, orderBy: { id: "desc" } }),
+        this.monitors.buyAlerts(),
+        this.db.monitorItem.count({ where: { status: "active" } }),
       ]);
 
     // priority 是字符串，SQLite 字典序不符合业务顺序，按秩排
@@ -73,6 +79,7 @@ export class OverviewController {
         deadline: g.deadline,
         percent: Math.min(100, Math.round((g.progressValue / g.targetValue) * 100)),
       })),
+      monitors: { alerts: monitorAlerts, activeCount: monitorActive },
     };
   }
 }

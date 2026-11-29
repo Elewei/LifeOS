@@ -9,6 +9,7 @@ import { HabitsPage } from "./pages/Habits";
 import { LedgerPage } from "./pages/Ledger";
 import { DiaryPage } from "./pages/Diary";
 import { GoalsPage } from "./pages/Goals";
+import { MonitorsPage } from "./pages/Monitors";
 
 export function App() {
   const { mode, toggle } = useThemeMode();
@@ -23,6 +24,7 @@ export function App() {
             <Route path="/habits" element={<HabitsPage />} />
             <Route path="/ledger" element={<LedgerPage />} />
             <Route path="/diary" element={<DiaryPage />} />
+            <Route path="/monitors" element={<MonitorsPage />} />
             <Route path="/goals" element={<GoalsPage />} />
           </Route>
         </Routes>

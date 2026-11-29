@@ -42,6 +42,8 @@ async function main() {
   await db.diaryEntry.deleteMany();
   await db.goal.deleteMany();
   await db.task.deleteMany();
+  await db.monitorSample.deleteMany();
+  await db.monitorItem.deleteMany();
 
   /* ---------------- 任务 ---------------- */
   await db.task.createMany({
@@ -165,6 +167,46 @@ async function main() {
     ],
   });
 
+  /* ---------------- 监控 ---------------- */
+  const [disk, gold, fx] = await Promise.all([
+    db.monitorItem.create({
+      data: {
+        name: "机械硬盘价格（4TB）", emoji: "🖴", unit: "元", rule: "below", targetValue: 700,
+        source: "manual", note: "看到电商价就顺手记一笔；低于 700 元/TB 就出手",
+      },
+    }),
+    db.monitorItem.create({
+      data: {
+        name: "黄金价格", emoji: "🪙", unit: "元/克", rule: "below", targetValue: 720,
+        source: "manual", note: "等回调",
+      },
+    }),
+    db.monitorItem.create({
+      data: {
+        name: "美元兑人民币汇率", emoji: "💱", unit: "CNY", rule: "below", targetValue: 7.0,
+        source: "url", fetchUrl: "https://api.exchangerate.host/latest?base=USD&symbols=CNY",
+        fetchPath: "rates.CNY", intervalMin: 360, status: "paused",
+        note: "示例 JSON 源，填好后把状态改为 active 即可自动采集",
+      },
+    }),
+  ]);
+
+  const monitorRows: { itemId: number; value: number; takenAt: Date; source: string }[] = [];
+  // 硬盘：60 天从 880 缓跌到 686，跌破目标价 → 建议买入
+  for (let i = 60; i >= 0; i -= 2) {
+    const base = 880 - ((60 - i) / 60) * 210;
+    monitorRows.push({ itemId: disk.id, value: Math.round((base + (rand() - 0.5) * 24) * 10) / 10, takenAt: daysAgoAt(i, 10, 0), source: "manual" });
+  }
+  monitorRows.push({ itemId: disk.id, value: 686, takenAt: daysAgoAt(0, 9, 30), source: "manual" });
+  // 黄金：60 天从 745 缓涨到 782，距目标 720 还差 → 偏高
+  for (let i = 60; i >= 0; i -= 2) {
+    const base = 745 + ((60 - i) / 60) * 32;
+    monitorRows.push({ itemId: gold.id, value: Math.round((base + (rand() - 0.5) * 6) * 10) / 10, takenAt: daysAgoAt(i, 12, 0), source: "manual" });
+  }
+  monitorRows.push({ itemId: gold.id, value: 782.4, takenAt: daysAgoAt(0, 11, 0), source: "manual" });
+  await db.monitorSample.createMany({ data: monitorRows });
+  void fx;
+
   const counts = {
     tasks: await db.task.count(),
     habits: await db.habit.count(),
@@ -172,6 +214,8 @@ async function main() {
     ledger: await db.ledgerEntry.count(),
     diary: await db.diaryEntry.count(),
     goals: await db.goal.count(),
+    monitors: await db.monitorItem.count(),
+    samples: await db.monitorSample.count(),
   };
   // eslint-disable-next-line no-console
   console.log(`[seed] 完成 ✓  ${JSON.stringify(counts)}  (today=${today}, 本月=${thisMonth}, 当月已过 ${todayDom} 天)`);
