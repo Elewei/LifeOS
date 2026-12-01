@@ -12,5 +12,13 @@ export default defineConfig({
       "/api": { target: "http://localhost:8100", changeOrigin: true },
     },
   },
-  build: { outDir: "dist" },
+  build: {
+    outDir: "dist",
+    commonjsOptions: {
+      // pnpm 符号链接下 @lifeos/shared 的真实路径不含 node_modules，
+      // 默认 include 会导致 CJS 命名导出分析失败（"localDay" is not exported）
+      include: [/node_modules/, /packages[/\\]shared[/\\]dist/],
+      transformMixedEsModules: true,
+    },
+  },
 });
