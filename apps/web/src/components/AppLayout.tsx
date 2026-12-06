@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Menu, Tooltip, Typography } from "antd";
+import { useEffect, useState } from "react";
+import { Button, Menu, Tooltip, Typography } from "antd";
 import {
   AimOutlined,
   BarChartOutlined,
@@ -15,11 +15,14 @@ import {
   FolderOutlined,
   HeartOutlined,
   MoonOutlined,
+  SearchOutlined,
   SunOutlined,
+  TeamOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { ThemeMode } from "../hooks/useThemeMode";
+import { CommandPalette } from "./CommandPalette";
 
 const NAV_ITEMS = [
   {
@@ -38,6 +41,7 @@ const NAV_ITEMS = [
     children: [
       { key: "/ledger", icon: <WalletOutlined />, label: "记账" },
       { key: "/diary", icon: <BookOutlined />, label: "日记" },
+      { key: "/contacts", icon: <TeamOutlined />, label: "联系人" },
       { key: "/monitors", icon: <EyeOutlined />, label: "监控" },
       { key: "/health", icon: <HeartOutlined />, label: "健康" },
     ],
@@ -78,6 +82,7 @@ const TITLES: Record<string, string> = {
   "/habits": "习惯打卡 · LifeOS",
   "/ledger": "记账 · LifeOS",
   "/diary": "日记 · LifeOS",
+  "/contacts": "联系人 · LifeOS",
   "/monitors": "监控提醒 · LifeOS",
   "/health": "健康记录 · LifeOS",
   "/goals": "目标进度 · LifeOS",
@@ -92,23 +97,50 @@ const TITLES: Record<string, string> = {
 export function AppLayout({ mode, onToggleTheme }: { mode: ThemeMode; onToggleTheme: () => void }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const selected = `/${location.pathname.split("/")[1] ?? ""}`.replace(/\/+$/, "") || "/";
 
   useEffect(() => {
     document.title = TITLES[selected] ?? "LifeOS";
   }, [selected]);
 
+  // ⌘K / Ctrl+K 唤起命令面板
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="flex h-full">
       <aside className="sider-nav flex w-56 shrink-0 flex-col px-3 py-4">
         {/* 品牌 */}
-        <div className="mb-5 flex items-center gap-2.5 px-2">
+        <div className="mb-4 flex items-center gap-2.5 px-2">
           <span className="brand-chip text-base">🌿</span>
           <div className="leading-tight">
             <div className="text-[15px] font-semibold">LifeOS</div>
             <div className="text-xs text-neutral-500 dark:text-neutral-400">个人生活工作台</div>
           </div>
         </div>
+
+        {/* 全局搜索入口 */}
+        <Button
+          type="text"
+          onClick={() => setPaletteOpen(true)}
+          className="mx-1 mb-3 !flex !items-center !justify-between !rounded-lg !border !border-black/5 !px-3 !py-1.5 !text-neutral-500 dark:!border-white/10"
+          style={{ height: "auto" }}
+        >
+          <span className="flex items-center gap-2 text-[13px]">
+            <SearchOutlined />
+            搜索…
+          </span>
+          <span className="text-[11px] text-neutral-400">⌘K</span>
+        </Button>
 
         {/* 导航 */}
         <Menu
@@ -140,6 +172,8 @@ export function AppLayout({ mode, onToggleTheme }: { mode: ThemeMode; onToggleTh
       <main className="min-h-0 flex-1 overflow-auto px-7 pb-8">
         <Outlet />
       </main>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

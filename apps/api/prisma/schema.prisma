@@ -255,3 +255,38 @@ model BackupSetting {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
+
+/// 联系人 —— 个人人际关系档案（区别于业务导向的 Lead）
+model Contact {
+  id              Int       @id @default(autoincrement())
+  name            String
+  relation        String    @default("朋友") // 家人 | 朋友 | 同事 | 客户 | 其他
+  phone           String?
+  email           String?
+  wechat          String?
+  birthday        String? // YYYY-MM-DD，年份可忽略（1900 表示不关心出生年）
+  contactFreqDays Int? // 期望联系频率：超过这么多天没联系就该主动联系
+  lastContactDay  String? // YYYY-MM-DD，最近一次互动
+  note            String?
+  pinned          Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  interactions    ContactInteraction[]
+
+  @@index([name])
+  @@index([lastContactDay])
+}
+
+/// 互动记录 —— 一次见面 / 通话 / 消息 / 礼物
+model ContactInteraction {
+  id        Int      @id @default(autoincrement())
+  contactId Int
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  day       String // YYYY-MM-DD
+  kind      String   @default("微信") // 见面 | 电话 | 微信 | 礼物 | 其他
+  summary   String? // 聊了什么、下次要做什么
+  createdAt DateTime @default(now())
+
+  @@index([contactId, day])
+  @@index([day])
+}

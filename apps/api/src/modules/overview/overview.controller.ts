@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { HEALTH_GOALS, centsToYuan, firstDayOfMonth, localDay, localMonth } from "@lifeos/shared";
+import { HEALTH_GOALS, centsToYuan, dayDiff, daysToBirthday, firstDayOfMonth, localDay, localMonth } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { MonitorsService } from "../monitors/monitors.service";
 
@@ -69,6 +69,26 @@ export class OverviewController {
     }));
     const habitsDone = habitItems.filter((h) => h.checkedToday).length;
 
+    // 联系人提醒：14 天内生日 + 逾期未联系（与 /contacts/reminders 同一套判定）
+    const contactRows = await this.db.contact.findMany({
+      include: { interactions: { orderBy: [{ day: "desc" }, { id: "desc" }], take: 1 } },
+    });
+    const contactBirthdays: { id: number; name: string; daysLeft: number }[] = [];
+    const contactOverdue: { id: number; name: string; daysSinceContact: number | null }[] = [];
+    for (const c of contactRows) {
+      const left = daysToBirthday(c.birthday, today);
+      if (left != null && left <= 14) {
+        contactBirthdays.push({ id: c.id, name: c.name, daysLeft: left });
+      }
+      const lastDay = c.interactions[0]?.day ?? c.lastContactDay ?? null;
+      const since = lastDay ? dayDiff(lastDay, today) : null;
+      if (c.contactFreqDays != null && (since == null || since >= c.contactFreqDays)) {
+        contactOverdue.push({ id: c.id, name: c.name, daysSinceContact: since });
+      }
+    }
+    contactBirthdays.sort((a, b) => a.daysLeft - b.daysLeft);
+    contactOverdue.sort((a, b) => (b.daysSinceContact ?? 9999) - (a.daysSinceContact ?? 9999));
+
     return {
       tasks: { openCount, doneToday, overdueCount, topOpen: openTasks },
       habits: { total: habitItems.length, doneToday: habitsDone, items: habitItems },
@@ -105,6 +125,10 @@ export class OverviewController {
         weekExerciseMinutes: sum(weekHealth.map((h) => h.exerciseMinutes ?? 0)),
         weekExerciseGoal: HEALTH_GOALS.weeklyExerciseMinutes,
         loggedDays: weekHealth.length,
+      },
+      contacts: {
+        birthdays: contactBirthdays,
+        overdue: contactOverdue,
       },
     };
   }

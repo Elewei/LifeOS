@@ -18,6 +18,7 @@ import { RenewalsPage } from "./pages/Renewals";
 import { LeadsPage } from "./pages/Leads";
 import { ReportsPage } from "./pages/Reports";
 import { BackupPage } from "./pages/Backup";
+import { ContactsPage } from "./pages/Contacts";
 
 export function App() {
   const { mode, toggle } = useThemeMode();
@@ -33,6 +34,7 @@ export function App() {
             <Route path="/habits" element={<HabitsPage />} />
             <Route path="/ledger" element={<LedgerPage />} />
             <Route path="/diary" element={<DiaryPage />} />
+            <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/monitors" element={<MonitorsPage />} />
             <Route path="/health" element={<HealthPage />} />
             <Route path="/goals" element={<GoalsPage />} />

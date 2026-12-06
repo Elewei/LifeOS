@@ -69,3 +69,16 @@ export const HEALTH_GOALS = {
   sleepMinutes: 450, // 7.5h
   weightLossKgPerWeek: 0.5, // 参考缓降速度，仅用于解读提示
 } as const;
+
+/** 联系人关系类型 */
+export const CONTACT_RELATIONS = ["家人", "朋友", "同事", "客户", "其他"] as const;
+export type ContactRelation = (typeof CONTACT_RELATIONS)[number];
+
+/** 互动方式 */
+export const INTERACTION_KINDS = ["见面", "电话", "微信", "礼物", "其他"] as const;
+export type InteractionKind = (typeof INTERACTION_KINDS)[number];
+
+/** 互动方式图标（展示用） */
+export const INTERACTION_KIND_EMOJI: Record<string, string> = {
+  见面: "🤝", 电话: "📞", 微信: "💬", 礼物: "🎁", 其他: "📝",
+};

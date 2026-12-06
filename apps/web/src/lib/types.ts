@@ -195,6 +195,11 @@ export interface OverviewToday {
     weekExerciseGoal: number;
     loggedDays: number;
   };
+  /** 联系人提醒：14 天内生日 + 逾期未联系 */
+  contacts: {
+    birthdays: { id: number; name: string; daysLeft: number }[];
+    overdue: { id: number; name: string; daysSinceContact: number | null }[];
+  };
 }
 
 /* ---------------- 监控 ---------------- */
@@ -318,6 +323,60 @@ export interface ProjectDetail {
   project: Project;
   tasks: Task[];
   entries: LedgerEntry[];
+}
+
+/** 联系人（人际关系） */
+export interface Contact {
+  id: number;
+  name: string;
+  relation: string;
+  phone: string | null;
+  email: string | null;
+  wechat: string | null;
+  birthday: string | null;
+  contactFreqDays: number | null;
+  lastContactDay: string | null;
+  daysSinceContact: number | null;
+  daysToBirthday: number | null;
+  overdueContact: boolean;
+  note: string | null;
+  pinned: boolean;
+  interactionCount: number;
+}
+
+export interface ContactInteraction {
+  id: number;
+  contactId: number;
+  day: string;
+  kind: string;
+  summary: string | null;
+  createdAt: string;
+}
+
+export interface ContactDetail {
+  contact: Contact;
+  interactions: ContactInteraction[];
+}
+
+export interface ContactReminders {
+  birthdays: { id: number; name: string; relation: string; birthday: string; daysLeft: number }[];
+  overdue: { id: number; name: string; relation: string; daysSinceContact: number | null; freqDays: number }[];
+}
+
+/** 全局搜索命中 */
+export interface SearchHit {
+  type: string;
+  label: string;
+  id: number;
+  title: string;
+  subtitle: string | null;
+  route: string;
+}
+
+export interface SearchResult {
+  q: string;
+  total: number;
+  groups: { type: string; label: string; items: SearchHit[] }[];
 }
 
 export interface WeeklyReport {

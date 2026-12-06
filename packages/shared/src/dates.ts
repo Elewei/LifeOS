@@ -28,3 +28,24 @@ export function shiftMonth(month: string, delta: number): string {
 /** 金额：分 ↔ 元（SQLite 存整数分，展示用元） */
 export const yuanToCents = (yuan: number): number => Math.round(yuan * 100);
 export const centsToYuan = (cents: number): number => cents / 100;
+
+/** 两个 YYYY-MM-DD 之间的天数差（to - from），字符串日期按本地零点解析 */
+export function dayDiff(from: string, to: string): number {
+  const a = new Date(`${from}T00:00:00`).getTime();
+  const b = new Date(`${to}T00:00:00`).getTime();
+  return Math.round((b - a) / 86400_000);
+}
+
+/**
+ * 距离下一次生日还有几天（忽略年份）。
+ * 今天生日返回 0；今年已过则算到明年。无生日返回 null。
+ */
+export function daysToBirthday(birthday: string | null | undefined, today: string): number | null {
+  if (!birthday) return null;
+  const [, m, d] = birthday.split("-").map(Number) as [number, number, number];
+  const [ty] = today.split("-").map(Number) as [number];
+  const todayMs = new Date(`${today}T00:00:00`).getTime();
+  let next = new Date(ty, m - 1, d).getTime();
+  if (next < todayMs) next = new Date(ty + 1, m - 1, d).getTime();
+  return Math.round((next - todayMs) / 86400_000);
+}

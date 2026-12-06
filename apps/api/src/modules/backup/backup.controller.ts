@@ -23,6 +23,8 @@ const TABLES = [
   "reflections",
   "healthLogs",
   "healthSources",
+  "contacts",
+  "contactInteractions",
 ] as const;
 
 const RestoreDto = z.object({
@@ -43,6 +45,8 @@ const RestoreDto = z.object({
     reflections: z.array(z.record(z.unknown())).default([]),
     healthLogs: z.array(z.record(z.unknown())).default([]),
     healthSources: z.array(z.record(z.unknown())).default([]),
+    contacts: z.array(z.record(z.unknown())).default([]),
+    contactInteractions: z.array(z.record(z.unknown())).default([]),
   }),
 });
 
@@ -80,6 +84,8 @@ export class BackupService {
       reflections: await this.db.reflection.findMany(),
       healthLogs: await this.db.healthLog.findMany(),
       healthSources: await this.db.healthSource.findMany(),
+      contacts: await this.db.contact.findMany(),
+      contactInteractions: await this.db.contactInteraction.findMany(),
     };
     return {
       schemaVersion: 2,
@@ -229,6 +235,8 @@ export class BackupController {
         this.db.reflection.deleteMany(),
         this.db.healthLog.deleteMany(),
         this.db.healthSource.deleteMany(),
+        this.db.contactInteraction.deleteMany(),
+        this.db.contact.deleteMany(),
       ]);
     }
 
@@ -306,6 +314,17 @@ export class BackupController {
     for (const row of data.healthSources) {
       if (mode === "merge" && (await this.db.healthSource.findUnique({ where: { id: row.id as number } }))) continue;
       await this.db.healthSource.create({ data: row as never });
+      inserted++;
+    }
+    // 联系人先于互动记录（互动记录带 contactId 外键）
+    for (const row of data.contacts) {
+      if (mode === "merge" && (await this.db.contact.findUnique({ where: { id: row.id as number } }))) continue;
+      await this.db.contact.create({ data: row as never });
+      inserted++;
+    }
+    for (const row of data.contactInteractions) {
+      if (mode === "merge" && (await this.db.contactInteraction.findUnique({ where: { id: row.id as number } }))) continue;
+      await this.db.contactInteraction.create({ data: row as never });
       inserted++;
     }
 

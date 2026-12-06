@@ -9,6 +9,7 @@ import {
   FireOutlined,
   FolderOutlined,
   HeartOutlined,
+  TeamOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -424,6 +425,40 @@ export function TodayPage() {
               </ul>
             )}
           </section>
+
+          {/* 联系人：生日与该联系的人 */}
+          {(data.contacts.birthdays.length > 0 || data.contacts.overdue.length > 0) && (
+            <section
+              className="card-modern cursor-pointer p-5 card-hover"
+              onClick={() => navigate("/contacts")}
+            >
+              <header className="mb-3 flex items-center justify-between">
+                <Typography.Text strong className="text-[15px]">
+                  <TeamOutlined className="mr-1.5 text-pink-500" />
+                  该联系的人
+                </Typography.Text>
+                <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+              </header>
+              <ul className="flex flex-col gap-2">
+                {data.contacts.birthdays.slice(0, 3).map((b) => (
+                  <li key={`b-${b.id}`} className="flex items-center gap-2.5 text-[13px]">
+                    <span className="min-w-0 flex-1 truncate">{b.name}</span>
+                    <Tag className="!m-0" color={b.daysLeft <= 3 ? "red" : "rose"}>
+                      {b.daysLeft === 0 ? "今天生日" : `${b.daysLeft} 天后生日`}
+                    </Tag>
+                  </li>
+                ))}
+                {data.contacts.overdue.slice(0, 3).map((o) => (
+                  <li key={`o-${o.id}`} className="flex items-center gap-2.5 text-[13px]">
+                    <span className="min-w-0 flex-1 truncate">{o.name}</span>
+                    <Tag className="!m-0" color="orange">
+                      {o.daysSinceContact == null ? "从未联系" : `${o.daysSinceContact} 天没联系`}
+                    </Tag>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* 收件箱待沉淀 */}
           <section
