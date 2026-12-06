@@ -543,12 +543,13 @@
   gap: 12px;
   margin-top: 14px;
 }
-/* 1px 间隙靠背景色透出，浅色下 --line 太淡，改用 --line-2 保证分隔可见 */
+/* 1px 间隙必须用不透明色：半透明会透出底层等高线纹理，
+   空态（无子项）时整块网格会发灰 */
 .card-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
-  background: var(--line-2);
+  background: var(--gap);
 }
 
 /* 筛选条 */

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeOS · 静态等高线背景 Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#16181a; --bg-2:#1b1e21; --surface:#22262a; --surface-2:#2a2f34;
+  --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.17); --line-3:rgba(255,255,255,.34);
+  --text:#f0f2f3; --text-2:rgba(240,242,243,.68); --text-3:rgba(240,242,243,.44); --text-4:rgba(240,242,243,.24);
+  --yellow:#ffe600; --yellow-ink:#ffe600;
+  /* 等高线配色：跟随主题 */
+  --topo-line:#f0f2f3;
+  --topo-accent:#ffe600;
+  --f-display:'Barlow Condensed','Noto Sans SC',sans-serif;
+  --f-sans:'Noto Sans SC',-apple-system,'PingFang SC',sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+html[data-theme="light"]{
+  --bg:#eeede9; --bg-2:#f4f3ef; --surface:#fbfaf7; --surface-2:#f0efea;
+  --line:rgba(22,24,26,.09); --line-2:rgba(22,24,26,.17); --line-3:rgba(22,24,26,.34);
+  --text:#16181a; --text-2:rgba(22,24,26,.7); --text-3:rgba(22,24,26,.48); --text-4:rgba(22,24,26,.28);
+  --yellow:#d9a400; --yellow-ink:#8a6800;
+  --topo-line:#16181a;
+  --topo-accent:#d9a400;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* 等高线画布：固定全屏，内容叠在上面 */
+#topo{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+.stage{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:64px 40px 80px}
+
+.eyebrow{font-family:var(--f-display);font-size:11px;letter-spacing:.26em;color:var(--text-3);display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.eyebrow::before{content:"";width:22px;height:2px;background:var(--yellow)}
+h1{font-family:var(--f-display);font-size:44px;font-weight:600;letter-spacing:.03em;line-height:1.1}
+h1 em{font-style:normal;font-family:var(--f-sans);font-size:15px;font-weight:400;color:var(--text-3);margin-left:16px;letter-spacing:0}
+.lead{margin-top:18px;font-size:14px;color:var(--text-2);max-width:640px;line-height:1.8}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:40px}
+.kpi{background:var(--surface);border:1px solid var(--line);padding:16px 18px 15px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;bottom:-1px;right:-1px;width:12px;height:12px;
+  background:linear-gradient(135deg,transparent 50%,var(--line-2) 50%,var(--line-2) 53%,transparent 53%)}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--yellow);transition:width .24s cubic-bezier(.22,.68,.32,1)}
+.kpi:hover::after{width:2px}
+.kpi-k{font-family:var(--f-display);font-size:10.5px;letter-spacing:.2em;color:var(--text-3);display:flex;gap:8px}
+.kpi-k b{font-family:var(--f-mono);font-size:9px;color:var(--text-4);font-weight:400}
+.kpi-v{font-family:var(--f-mono);font-size:30px;font-weight:500;line-height:1.1;margin-top:10px}
+.kpi-v small{font-size:12px;color:var(--text-3);font-weight:400;margin-left:4px}
+.kpi-f{margin-top:9px;font-size:11px;color:var(--text-3)}
+
+.panel{background:var(--surface);border:1px solid var(--line);margin-top:16px;position:relative;overflow:hidden}
+.panel::before{content:"";position:absolute;top:-1px;right:-1px;width:12px;height:12px;
+  background:linear-gradient(225deg,var(--bg) 50%,var(--line-2) 50%,var(--line-2) 53%,transparent 53%);z-index:1}
+.p-h{display:flex;align-items:center;gap:11px;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.p-no{font-family:var(--f-mono);font-size:9.5px;color:var(--text-3)}
+.p-h h2{font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.14em}
+.p-cnt{margin-left:auto;font-family:var(--f-mono);font-size:9.5px;color:var(--text-3)}
+.row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.cb{width:13px;height:13px;border:1px solid var(--line-3);flex-shrink:0}
+.cb.on{background:var(--yellow);border-color:var(--yellow);position:relative}
+.cb.on::after{content:"";position:absolute;left:3.5px;top:.5px;width:3.5px;height:7px;border:solid var(--bg);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.row-t{flex:1;min-width:0;font-size:12.5px}
+.row.is-done .row-t{color:var(--text-3);text-decoration:line-through}
+.chip{font-family:var(--f-mono);font-size:9.5px;padding:1px 5px;border:1px solid var(--line-2);color:var(--text-2);letter-spacing:.05em}
+.chip.y{border-color:rgba(255,230,0,.5);color:var(--yellow-ink);background:rgba(255,230,0,.12)}
+.chip.g{border-color:rgba(70,217,138,.45);color:#46d98a}
+
+/* 参数面板 */
+.ctl{position:fixed;right:20px;bottom:20px;z-index:2;background:var(--surface);border:1px solid var(--line-2);padding:12px 14px;min-width:230px}
+.ctl h3{font-family:var(--f-display);font-size:11px;letter-spacing:.18em;color:var(--text-3);margin-bottom:9px}
+.ctl label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--text-2);padding:3px 0}
+.ctl input[type=range]{width:110px;accent-color:var(--yellow)}
+.ctl output{font-family:var(--f-mono);font-size:10px;color:var(--text-3);min-width:26px;text-align:right}
+.ctl button{margin-top:8px;width:100%;padding:6px;border:1px solid var(--line-2);background:transparent;color:var(--text-2);font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;cursor:pointer}
+.ctl button:hover{border-color:var(--yellow);color:var(--yellow-ink)}
+.meta{position:fixed;left:20px;bottom:20px;z-index:2;font-family:var(--f-mono);font-size:10px;color:var(--text-4);letter-spacing:.08em;line-height:1.7}
+
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}h1{font-size:32px}.stage{padding:40px 20px}.ctl{display:none}}
+</style>
+</head>
+<body>
+<canvas id="topo" aria-hidden="true"></canvas>
+
+<div class="stage">
+  <div class="eyebrow">TOPOGRAPHY · STATIC · interactive=false</div>
+  <h1>晚上好，Elpcoin<em>静态等高线背景测试</em></h1>
+  <p class="lead">
+    用 simplex 噪声生成高度场，按陡度归一化让线宽在陡坡和平地上保持一致（像素宽度恒定）。
+    每 5 条线加重一次，地面随高度略微着色。渲染一次后静止，不跟随指针。
+  </p>
+
+  <section class="kpis">
+    <div class="kpi"><div class="kpi-k">待办<b>01</b></div><div class="kpi-v">3<small>项</small></div><div class="kpi-f"><span class="chip g">ON TRACK</span></div></div>
+    <div class="kpi"><div class="kpi-k">今日习惯<b>02</b></div><div class="kpi-v">2<small>/ 5</small></div><div class="kpi-f"><span class="chip y">40%</span></div></div>
+    <div class="kpi"><div class="kpi-k">本月支出<b>03</b></div><div class="kpi-v">4,286<small>元</small></div><div class="kpi-f">较上月 -8.2%</div></div>
+    <div class="kpi"><div class="kpi-k">本周运动<b>04</b></div><div class="kpi-v">45<small>/ 150 分</small></div><div class="kpi-f"><span class="chip y">30%</span></div></div>
+  </section>
+
+  <section class="panel">
+    <div class="p-h"><span class="p-no">01</span><h2>今日待办</h2><span class="p-cnt">3 项未完成</span></div>
+    <div class="row"><i class="cb"></i><span class="row-t">给公众号备 3 篇选题</span><span class="chip">工作</span></div>
+    <div class="row"><i class="cb"></i><span class="row-t">整理衣柜，捐掉两袋旧衣服</span><span class="chip">生活</span></div>
+    <div class="row"><i class="cb"></i><span class="row-t">把工位第二块显示器支架装上</span><span class="chip">生活</span></div>
+    <div class="row is-done"><i class="cb on"></i><span class="row-t">复盘本周，完成周报</span><span class="chip">学习</span></div>
+  </section>
+</div>
+
+<div class="meta">
+  <div>CANVAS 2D · SIMPLEX NOISE · 3 OCTAVES</div>
+  <div id="perf">—</div>
+</div>
+
+<div class="ctl">
+  <h3>PARAMETERS</h3>
+  <label>lines <input type="range" id="p-lines" min="4" max="32" value="14"><output>14</output></label>
+  <label>major <input type="range" id="p-major" min="1" max="10" value="5"><output>5</output></label>
+  <label>lineWidth <input type="range" id="p-lw" min="0.5" max="3" step="0.1" value="1"><output>1</output></label>
+  <label>warp <input type="range" id="p-warp" min="0" max="1" step="0.05" value="0.3"><output>0.3</output></label>
+  <label>detail <input type="range" id="p-detail" min="0" max="1" step="0.05" value="0.15"><output>0.15</output></label>
+  <label>fill <input type="range" id="p-fill" min="0" max="1" step="0.05" value="0.25"><output>0.25</output></label>
+  <label>scale <input type="range" id="p-scale" min="0.5" max="3" step="0.1" value="1"><output>1</output></label>
+  <label>intensity <input type="range" id="p-int" min="0.2" max="2" step="0.05" value="1"><output>1</output></label>
+  <button type="button" id="theme-btn">切换主题</button>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   静态等高线背景
+   思路与 shadcn Topography 一致（公开描述），自行实现：
+     1. simplex 噪声生成高度场（3 个 octave，detail 控制粗糙度）
+     2. 域扭曲（warp）让线条产生褶皱
+     3. 等高线 = 高度跨过层级的位置；除以屏幕导数（陡度）使线宽恒定
+     4. 每 major 条线加重（1.7 倍宽）
+     5. 地面随高度淡染（fill）
+   只渲染一次，不做动画循环，不监听指针（interactive=false）
+   ═══════════════════════════════════════════════════════════ */
+
+/* ───────── simplex 2D 噪声 ───────── */
+const F2 = 0.5 * (Math.sqrt(3) - 1);
+const G2 = (3 - Math.sqrt(3)) / 6;
+const GRAD = [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
+const perm = new Uint8Array(512);
+(function seedPerm(s) {
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  let t = s;
+  for (let i = 255; i > 0; i--) {
+    t = (t * 1664525 + 1013904223) >>> 0;
+    const j = t % (i + 1);
+    const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+  }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+})(7);
+
+function noise2(x, y) {
+  const s = (x + y) * F2;
+  const i = Math.floor(x + s), j = Math.floor(y + s);
+  const t = (i + j) * G2;
+  const x0 = x - (i - t), y0 = y - (j - t);
+  const i1 = x0 > y0 ? 1 : 0, j1 = x0 > y0 ? 0 : 1;
+  const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2;
+  const x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;
+  const ii = i & 255, jj = j & 255;
+  let n = 0;
+  let t0 = 0.5 - x0 * x0 - y0 * y0;
+  if (t0 > 0) { const g = GRAD[perm[ii + perm[jj]] & 7]; t0 *= t0; n += t0 * t0 * (g[0] * x0 + g[1] * y0); }
+  let t1 = 0.5 - x1 * x1 - y1 * y1;
+  if (t1 > 0) { const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (g[0] * x1 + g[1] * y1); }
+  let t2 = 0.5 - x2 * x2 - y2 * y2;
+  if (t2 > 0) { const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (g[0] * x2 + g[1] * y2); }
+  return 70 * n; // 约 [-1, 1]
+}
+
+/* ───────── 参数 ───────── */
+const P = { lines: 14, major: 5, lineWidth: 1, warp: 0.3, detail: 0.15, fill: 0.25, scale: 1, intensity: 1 };
+
+/* ───────── 高度场 ───────── */
+function heightAt(x, y) {
+  let wx = x, wy = y;
+  if (P.warp > 0) {
+    wx += P.warp * 0.55 * noise2(x * 0.7 + 11.3, y * 0.7 + 4.7);
+    wy += P.warp * 0.55 * noise2(x * 0.7 - 7.1, y * 0.7 + 19.2);
+  }
+  let h = noise2(wx, wy);
+  if (P.detail > 0) {
+    h += P.detail * 0.5 * noise2(wx * 2.1 + 3.3, wy * 2.1 - 8.8);
+    h += P.detail * 0.25 * noise2(wx * 4.3 - 5.5, wy * 4.3 + 2.2);
+  }
+  return h;
+}
+
+/* ───────── 颜色解析 ───────── */
+function parseColor(css) {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (m) { const p = m[1].split(',').map(Number); return [p[0], p[1], p[2]]; }
+  const h = css.replace('#', '');
+  const n = h.length === 3 ? h.split('').map((c) => parseInt(c + c, 16)) : [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return n;
+}
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ───────── 渲染 ───────── */
+function render() {
+  const cv = document.getElementById('topo');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(cv.clientWidth * dpr);
+  const H = Math.round(cv.clientHeight * dpr);
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const t0 = performance.now();
+
+  const lineRGB = parseColor(cssVar('--topo-line'));
+  const accentRGB = parseColor(cssVar('--topo-accent'));
+  const bgRGB = parseColor(cssVar('--bg'));
+
+  // 高度场：地形尺寸以 CSS 像素计，scale 越大山越小越密
+  const unit = 320 / P.scale;
+  const HF = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      HF[y * W + x] = heightAt((x / dpr) / unit, (y / dpr) / unit);
+    }
+  }
+
+  const img = ctx.createImageData(W, H);
+  const d = img.data;
+  const L = P.lines;
+  const lw = P.lineWidth * dpr;
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const v = HF[i];
+      // 屏幕导数 → 陡度；除以它才能让线宽在陡坡与平地上都是同一像素宽度
+      const dx = x + 1 < W ? HF[i + 1] - v : 0;
+      const dy = y + 1 < H ? HF[i + W] - v : 0;
+      const steep = Math.sqrt(dx * dx + dy * dy) * L;
+
+      const lv = (v * 0.5 + 0.5) * L;          // 映射到 [0, L]
+      const fl = Math.floor(lv);
+      const fr = lv - fl;
+      const dist = Math.min(fr, 1 - fr);       // 到最近层边界的距离（以层为单位）
+
+      const isMajor = fl % P.major === 0;
+      const w = isMajor ? lw * 1.7 : lw;
+      // 线覆盖率：距离小于 w*steep 时为 1，线性衰减到 0
+      let a = steep > 1e-6 ? 1 - dist / (w * steep) : 0;
+      a = a < 0 ? 0 : a > 1 ? 1 : a;
+
+      // 地面淡染：越高越深
+      const tint = (lv / L) * P.fill * 0.16;
+
+      const rgb = isMajor ? accentRGB : lineRGB;
+      const alpha = (isMajor ? 0.36 : 0.17) * P.intensity * a + tint * 0.5;
+
+      const o = i * 4;
+      d[o]     = bgRGB[0] + (rgb[0] - bgRGB[0]) * Math.min(1, alpha);
+      d[o + 1] = bgRGB[1] + (rgb[1] - bgRGB[1]) * Math.min(1, alpha);
+      d[o + 2] = bgRGB[2] + (rgb[2] - bgRGB[2]) * Math.min(1, alpha);
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const ms = Math.round(performance.now() - t0);
+  document.getElementById('perf').textContent =
+    `${W}×${H}px · ${ms}ms · lines=${L} major=${P.major} lw=${P.lineWidth}`;
+}
+
+/* ───────── 控件 ───────── */
+const bind = (id, key, digits = 0) => {
+  const el = document.getElementById(id);
+  const out = el.parentElement.querySelector('output');
+  el.addEventListener('input', () => {
+    P[key] = Number(el.value);
+    out.textContent = Number(el.value).toFixed(digits);
+    render();
+  });
+};
+bind('p-lines', 'lines');
+bind('p-major', 'major');
+bind('p-lw', 'lineWidth', 1);
+bind('p-warp', 'warp', 2);
+bind('p-detail', 'detail', 2);
+bind('p-fill', 'fill', 2);
+bind('p-scale', 'scale', 1);
+bind('p-int', 'intensity', 2);
+
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  render(); // 颜色取自 CSS 变量，主题切换后重绘
+});
+
+// URL 参数：?theme=light
+const q = new URLSearchParams(location.search);
+document.documentElement.setAttribute('data-theme', q.get('theme') === 'light' ? 'light' : 'dark');
+
+let rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+render();
+</script>
+</body>
+</html>

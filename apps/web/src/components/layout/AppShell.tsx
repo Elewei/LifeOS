@@ -5,6 +5,7 @@ import { SideNav } from "./SideNav";
 import { TopBar } from "./TopBar";
 import { ROUTE_TITLES } from "./nav-config";
 import { CommandPalette } from "../CommandPalette";
+import { Topography } from "./Topography";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -70,7 +71,7 @@ export function AppShell() {
     <>
       {/* 底层技术纹理：≤3 套，低对比，不拦截交互 */}
       <div className="fx-grid" />
-      <div className="fx-contours" />
+      <Topography className="fx-topo" />
       <div className="fx-scanline" />
       <div className="fx-glow" id="fx-glow" />
 
