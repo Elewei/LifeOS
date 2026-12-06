@@ -82,6 +82,10 @@
   /* 浮层阴影：深色下用纯黑，浅色下用淡墨 */
   --shadow-strong: rgba(0, 0, 0, 0.6);
 
+  /* 标识配色：深底全黄；浅底墨色主结构 + 右下黄模块（与 favicon 两版一致） */
+  --logo-body: #ffe600;
+  --logo-accent: #ffe600;
+
   /* ───────── 几何 ───────── */
   --cut: 12px; /* 面板 / KPI 切角 */
   --cut-sm: 6px;
@@ -215,4 +219,8 @@ html[data-theme="light"] {
 
   --on-accent: #16181a;
   --shadow-strong: rgba(22, 24, 26, 0.22);
+
+  /* 标识配色：浅底用墨色主结构，只留右下模块给黄色 */
+  --logo-body: #16181a;
+  --logo-accent: #ffe600;
 }

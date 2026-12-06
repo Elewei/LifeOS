@@ -36,25 +36,14 @@
   align-items: center;
   gap: 10px;
 }
-/* 角切 = 机械 / 导航 / 权威 */
-.side-logo {
-  width: 28px;
-  height: 28px;
+/* 标识：SVG 四模块（见 components/layout/Logo.tsx） */
+.side-logo-svg {
+  display: block;
   flex-shrink: 0;
-  background: var(--yellow);
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
   transition: transform var(--t-base) var(--ease-snap);
 }
-.side-brand:hover .side-logo {
+.side-brand:hover .side-logo-svg {
   transform: rotate(90deg);
-}
-.side-logo::after {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  background: var(--bg-2);
-  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
 }
 .side-name {
   font-family: var(--f-display);

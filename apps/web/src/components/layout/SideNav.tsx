@@ -1,4 +1,5 @@
 import { NAV_GROUPS } from "./nav-config";
+import { Logo } from "./Logo";
 
 /**
  * 侧栏内容：品牌 + 检索入口 + 导航分组 + 状态行
@@ -20,7 +21,7 @@ export function SideNav({
     <>
       <div className="side-brand">
         <div className="row">
-          <div className="side-logo" />
+          <Logo size={28} />
           <div className="side-name">LIFE·OS</div>
         </div>
         <div className="side-sub">PERSONAL TERMINAL</div>
