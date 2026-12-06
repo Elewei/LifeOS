@@ -2,7 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>" />
+    <!--
+      站点图标：LifeOS 复合标识（切角方形 + 十字缝四模块）
+      浏览器标签栏颜色由系统主题决定，与站点主题无关，所以提供深浅两版按
+      prefers-color-scheme 选择。最后一个无 media 的作为不支持 media 时的兜底。
+      带版本号避免浏览器强缓存导致换标后仍显示旧图标。
+    -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg?v=2" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="LifeOS — 个人生活工作台" />
     <title>LifeOS · 个人生活工作台</title>
