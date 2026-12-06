@@ -2,9 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Checkbox, Empty, Progress, Spin, Tag, Typography } from "antd";
 import {
   ArrowRightOutlined,
+  BellOutlined,
   BookOutlined,
   CheckSquareOutlined,
+  FileTextOutlined,
   FireOutlined,
+  FolderOutlined,
+  HeartOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -172,6 +176,61 @@ export function TodayPage() {
               </div>
             )}
           </section>
+
+          {/* 健康：今日记录 + 本周运动达成 */}
+          <section
+            className="card-modern cursor-pointer p-5 card-hover"
+            onClick={() => navigate("/health")}
+          >
+            <header className="mb-3 flex items-center justify-between">
+              <Typography.Text strong className="text-[15px]">
+                <HeartOutlined className="mr-1.5 text-rose-500" />
+                今日健康
+              </Typography.Text>
+              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+            </header>
+
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <div className="text-xs text-neutral-500">体重</div>
+                <div className="tabular-nums mt-1 text-[15px] font-medium">
+                  {data.health.today?.weightKg != null ? `${data.health.today.weightKg} kg` : "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-neutral-500">运动</div>
+                <div className="tabular-nums mt-1 text-[15px] font-medium">
+                  {data.health.today?.exerciseMinutes != null ? `${data.health.today.exerciseMinutes} 分钟` : "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-neutral-500">睡眠</div>
+                <div className="tabular-nums mt-1 text-[15px] font-medium">
+                  {data.health.today?.sleepMinutes != null
+                    ? `${(data.health.today.sleepMinutes / 60).toFixed(1)} h`
+                    : "—"}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between text-[13px]">
+                <span className="text-neutral-500">本周运动</span>
+                <span className="tabular-nums text-neutral-500">
+                  {data.health.weekExerciseMinutes} / {data.health.weekExerciseGoal} 分钟
+                </span>
+              </div>
+              <Progress
+                percent={Math.min(100, Math.round((data.health.weekExerciseMinutes / data.health.weekExerciseGoal) * 100))}
+                showInfo={false}
+                size={["100%", 6]}
+                strokeColor={{ from: "#fb7185", to: "#e11d48" }}
+              />
+              {data.health.loggedDays === 0 && (
+                <div className="mt-2 text-xs text-neutral-400">这周还没记录，去记一条吧</div>
+              )}
+            </div>
+          </section>
         </div>
 
         {/* 右栏：收支 + 目标 + 日记 */}
@@ -302,8 +361,97 @@ export function TodayPage() {
               </ul>
             )}
           </section>
+
+          {/* 到期提醒：30 天窗口内 */}
+          <section
+            className="card-modern cursor-pointer p-5 card-hover"
+            onClick={() => navigate("/renewals")}
+          >
+            <header className="mb-3 flex items-center justify-between">
+              <Typography.Text strong className="text-[15px]">
+                <BellOutlined className="mr-1.5 text-amber-500" />
+                到期提醒
+              </Typography.Text>
+              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+            </header>
+            {data.lifeos.renewalsExpiring.length === 0 ? (
+              <Typography.Text type="secondary" className="text-[13px]">
+                未来 30 天没有要到期的域名、证书或订阅
+              </Typography.Text>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {data.lifeos.renewalsExpiring.slice(0, 4).map((r) => {
+                  const left = dayDiff(today, r.dueDay);
+                  return (
+                    <li key={r.id} className="flex items-center gap-2.5 text-[13px]">
+                      <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                      <Tag className="!m-0" color={left <= 7 ? "red" : "orange"}>
+                        {left <= 0 ? "今天到期" : `${left} 天后`}
+                      </Tag>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* 项目下一步 */}
+          <section
+            className="card-modern cursor-pointer p-5 card-hover"
+            onClick={() => navigate("/projects")}
+          >
+            <header className="mb-3 flex items-center justify-between">
+              <Typography.Text strong className="text-[15px]">
+                <FolderOutlined className="mr-1.5 text-indigo-500" />
+                项目下一步
+              </Typography.Text>
+              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+            </header>
+            {data.lifeos.projects.length === 0 ? (
+              <Typography.Text type="secondary" className="text-[13px]">
+                还没有进行中的项目
+              </Typography.Text>
+            ) : (
+              <ul className="flex flex-col gap-2.5">
+                {data.lifeos.projects.slice(0, 4).map((p) => (
+                  <li key={p.id} className="text-[13px]">
+                    <div className="font-medium">{p.name}</div>
+                    <div className="truncate text-xs text-neutral-500">
+                      {p.nextAction ?? "还没写下下一步"}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 收件箱待沉淀 */}
+          <section
+            className="card-modern cursor-pointer p-5 card-hover"
+            onClick={() => navigate("/notes")}
+          >
+            <header className="mb-2 flex items-center justify-between">
+              <Typography.Text strong className="text-[15px]">
+                <FileTextOutlined className="mr-1.5 text-emerald-600" />
+                知识库收件箱
+              </Typography.Text>
+              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
+            </header>
+            <Typography.Text type="secondary" className="text-[13px]">
+              {data.lifeos.inboxNotes > 0
+                ? `${data.lifeos.inboxNotes} 篇笔记还没沉淀归档`
+                : "收件箱是空的，都沉淀好了"}
+            </Typography.Text>
+          </section>
         </div>
       </div>
     </div>
   );
+}
+
+/** 两个 YYYY-MM-DD 之间的天数差（due - today） */
+function dayDiff(from: string, to: string): number {
+  const a = new Date(`${from}T00:00:00`).getTime();
+  const b = new Date(`${to}T00:00:00`).getTime();
+  return Math.round((b - a) / 86400_000);
 }

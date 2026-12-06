@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { centsToYuan, firstDayOfMonth, localDay, localMonth } from "@lifeos/shared";
+import { HEALTH_GOALS, centsToYuan, firstDayOfMonth, localDay, localMonth } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { MonitorsService } from "../monitors/monitors.service";
 
@@ -16,8 +16,9 @@ export class OverviewController {
     const today = localDay();
     const month = localMonth();
     const todayStart = new Date(`${today}T00:00:00`);
+    const weekStart = mondayOf(today);
 
-    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive, expiringRenewals, inboxNotes, activeProjects] =
+    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive, expiringRenewals, inboxNotes, activeProjects, todayHealth, weekHealth] =
       await Promise.all([
         this.db.task.findMany({
           where: { doneAt: null },
@@ -41,6 +42,9 @@ export class OverviewController {
         this.db.renewal.findMany({ where: { dueDay: { gte: today, lte: lifeDayShift(today, 30) } }, orderBy: { dueDay: "asc" } }),
         this.db.note.count({ where: { inbox: true } }),
         this.db.project.findMany({ where: { status: { in: ["active", "idea"] } }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, name: true, status: true, nextAction: true } }),
+        // 健康：今日一行 + 本周（周一至今）运动累计
+        this.db.healthLog.findUnique({ where: { day: today } }),
+        this.db.healthLog.findMany({ where: { day: { gte: weekStart, lte: today } }, select: { exerciseMinutes: true } }),
       ]);
 
     // priority 是字符串，SQLite 字典序不符合业务顺序，按秩排
@@ -89,8 +93,31 @@ export class OverviewController {
         inboxNotes: inboxNotes,
         projects: activeProjects,
       },
+      health: {
+        today: todayHealth
+          ? {
+              weightKg: todayHealth.weightGrams == null ? null : Math.round(todayHealth.weightGrams / 10) / 100,
+              exerciseMinutes: todayHealth.exerciseMinutes,
+              exerciseKind: todayHealth.exerciseKind,
+              sleepMinutes: todayHealth.sleepMinutes,
+            }
+          : null,
+        weekExerciseMinutes: sum(weekHealth.map((h) => h.exerciseMinutes ?? 0)),
+        weekExerciseGoal: HEALTH_GOALS.weeklyExerciseMinutes,
+        loggedDays: weekHealth.length,
+      },
     };
   }
+}
+
+/** 本地时区该周周一 */
+function mondayOf(day: string): string {
+  const d = new Date(`${day}T00:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 
 /** lifeDayShift 依赖：本地时区日期偏移 */

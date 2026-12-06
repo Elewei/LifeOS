@@ -106,7 +106,7 @@ export class ReportsController {
     const startDt = new Date(`${startDay}T00:00:00`);
     const endDt = new Date(`${endDay}T23:59:59.999`);
 
-    const [tasksDone, tasksCreated, tasksOverdue, habits, entries, notesCount, monitors] = await Promise.all([
+    const [tasksDone, tasksCreated, tasksOverdue, habits, entries, notesCount, monitors, healthLogs] = await Promise.all([
       this.db.task.count({ where: { doneAt: { gte: startDt, lte: endDt } } }),
       this.db.task.count({ where: { createdAt: { gte: startDt, lte: endDt } } }),
       this.db.task.count({ where: { doneAt: null, dueDay: { lt: startDay, not: null } } }),
@@ -117,6 +117,7 @@ export class ReportsController {
       this.db.ledgerEntry.findMany({ where: { spentOn: { gte: startDay, lte: endDay } } }),
       this.db.note.count({ where: { createdAt: { gte: startDt, lte: endDt } } }),
       this.db.monitorItem.findMany({ where: { status: "active" } }),
+      this.db.healthLog.findMany({ where: { day: { gte: startDay, lte: endDay } } }),
     ]);
 
     const habitsRows = habits.map((h) => ({
@@ -128,6 +129,19 @@ export class ReportsController {
 
     const incomeCents = entries.filter((e) => e.kind === "income").reduce((s, e) => s + e.cents, 0);
     const expenseCents = entries.filter((e) => e.kind === "expense").reduce((s, e) => s + e.cents, 0);
+
+    // 健康聚合：只统计有记录的字段
+    const weights = healthLogs.map((h) => h.weightGrams).filter((g): g is number => g != null);
+    const sleeps = healthLogs.map((h) => h.sleepMinutes).filter((m): m is number => m != null);
+    const exercises = healthLogs.map((h) => h.exerciseMinutes).filter((m): m is number => m != null);
+    const health = {
+      loggedDays: healthLogs.length,
+      exerciseMinutes: exercises.reduce((s, m) => s + m, 0),
+      exerciseDays: exercises.filter((m) => m > 0).length,
+      avgSleepMinutes: sleeps.length ? Math.round(sleeps.reduce((s, m) => s + m, 0) / sleeps.length) : null,
+      weightStartKg: weights.length ? Math.round(weights[0]! / 10) / 100 : null,
+      weightEndKg: weights.length ? Math.round(weights[weights.length - 1]! / 10) / 100 : null,
+    };
 
     const buyAlerts = [];
     for (const m of monitors) {
@@ -161,6 +175,7 @@ export class ReportsController {
         balanceYuan: (incomeCents - expenseCents) / 100,
       },
       notes: { created: notesCount },
+      health,
       monitors: { buyAlerts },
       reflection: reflection ?? null,
     };

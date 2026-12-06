@@ -1,5 +1,11 @@
 /** 与 API 响应一一对应的类型（单用户，无分页会话概念） */
 
+/** 关联项目的精简信息（任务 / 账单列表内联用） */
+export interface ProjectRef {
+  id: number;
+  name: string;
+}
+
 export interface Task {
   id: number;
   title: string;
@@ -7,9 +13,48 @@ export interface Task {
   priority: "low" | "normal" | "high";
   tag?: string | null;
   dueDay?: string | null;
+  projectId?: number | null;
+  project?: ProjectRef | null;
   doneAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** GET /tasks/calendar 响应：本月铺历任务 + 未完成的逾期任务 */
+export interface TaskCalendar {
+  month: string;
+  today: string;
+  bounds: { start: string; end: string };
+  tasks: Task[];
+  overdueOpen: Task[];
+}
+
+/** 健康记录：一天一行（weightKg 由后端从 weightGrams 换算） */
+export interface HealthLog {
+  id: number;
+  day: string;
+  weightKg?: number | null;
+  weightGrams?: number | null;
+  exerciseMinutes?: number | null;
+  exerciseKind?: string | null;
+  sleepMinutes?: number | null;
+  sleepWindow?: string | null;
+  deepSleepPct?: number | null;
+  source?: string;
+  updatedAt?: string;
+}
+
+/** 健康数据源配置（单行） */
+export interface HealthSource {
+  id: number;
+  url?: string | null;
+  weightPath?: string | null;
+  exercisePath?: string | null;
+  sleepPath?: string | null;
+  deepSleepPath?: string | null;
+  enabled: boolean;
+  lastFetchedAt?: string | null;
+  lastError?: string | null;
 }
 
 export interface HabitItem {
@@ -34,6 +79,8 @@ export interface LedgerEntry {
   category: string;
   memo?: string | null;
   spentOn: string;
+  projectId?: number | null;
+  project?: ProjectRef | null;
   createdAt: string;
 }
 
@@ -129,6 +176,24 @@ export interface OverviewToday {
       unit?: string | null;
       reason: string;
     }[];
+  };
+  /** LifeOS 补充模块聚合：到期提醒 / 收件箱 / 进行中项目 */
+  lifeos: {
+    renewalsExpiring: { id: number; name: string; category: string; dueDay: string }[];
+    inboxNotes: number;
+    projects: { id: number; name: string; status: string; nextAction: string | null }[];
+  };
+  /** 健康摘要：今日记录 + 本周运动达成 */
+  health: {
+    today: {
+      weightKg?: number | null;
+      exerciseMinutes?: number | null;
+      exerciseKind?: string | null;
+      sleepMinutes?: number | null;
+    } | null;
+    weekExerciseMinutes: number;
+    weekExerciseGoal: number;
+    loggedDays: number;
   };
 }
 
@@ -237,6 +302,24 @@ export interface Lead {
   note: string | null;
 }
 
+/** 备份设置（单行） */
+export interface BackupSetting {
+  id: number;
+  dir: string | null;
+  enabled: boolean;
+  keepCount: number;
+  lastRunAt?: string | null;
+  lastError?: string | null;
+  lastFilePath?: string | null;
+}
+
+/** GET /projects/:id 响应 */
+export interface ProjectDetail {
+  project: Project;
+  tasks: Task[];
+  entries: LedgerEntry[];
+}
+
 export interface WeeklyReport {
   periodKey: string;
   kind: "weekly" | "monthly";
@@ -245,6 +328,14 @@ export interface WeeklyReport {
   habits: { checkCount: number; items: Array<{ name: string; emoji: string; weekCount: number }> };
   ledger: { incomeYuan: number; expenseYuan: number; balanceYuan: number };
   notes: { created: number };
+  health: {
+    loggedDays: number;
+    exerciseMinutes: number;
+    exerciseDays: number;
+    avgSleepMinutes: number | null;
+    weightStartKg: number | null;
+    weightEndKg: number | null;
+  };
   monitors: {
     buyAlerts: Array<{
       id: number;

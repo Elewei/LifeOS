@@ -22,7 +22,7 @@ import { TASK_PRIORITIES, TASK_PRIORITY_LABEL, TASK_TAG_SUGGESTIONS } from "@lif
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { todayStr } from "../lib/format";
-import type { Task } from "../lib/types";
+import type { Project, Task } from "../lib/types";
 import { PageHeader } from "../components/PageHeader";
 
 /** 新建/编辑共用表单字段（表单里日期是 Dayjs） */
@@ -32,6 +32,7 @@ interface TaskFormValues {
   priority: "low" | "normal" | "high";
   tag?: string;
   dueDay?: dayjs.Dayjs | null;
+  projectId?: number | null;
 }
 
 /** 提交给 API 的 DTO（日期是字符串；priority 由后端默认 normal） */
@@ -41,6 +42,7 @@ interface TaskDto {
   priority?: "low" | "normal" | "high";
   tag?: string;
   dueDay?: string;
+  projectId?: number | null;
 }
 
 const PRIORITY_COLOR: Record<"low" | "normal" | "high", string> = {
@@ -54,21 +56,28 @@ export function TasksPage() {
   const qc = useQueryClient();
   const [view, setView] = useState<string>("open");
   const [tagFilter, setTagFilter] = useState<string | undefined>();
+  const [projectFilter, setProjectFilter] = useState<string | undefined>();
   const [quickTitle, setQuickTitle] = useState("");
   const [editing, setEditing] = useState<Task | null>(null);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<TaskFormValues>();
 
   const tasks = useQuery({
-    queryKey: ["tasks", view, tagFilter],
+    queryKey: ["tasks", view, tagFilter, projectFilter],
     queryFn: () =>
-      api.get<Task[]>(`/tasks?view=${view}${tagFilter ? `&tag=${encodeURIComponent(tagFilter)}` : ""}`),
+      api.get<Task[]>(
+        `/tasks?view=${view}${tagFilter ? `&tag=${encodeURIComponent(tagFilter)}` : ""}${
+          projectFilter ? `&projectId=${encodeURIComponent(projectFilter)}` : ""
+        }`,
+      ),
   });
   const tags = useQuery({ queryKey: ["task-tags"], queryFn: () => api.get<string[]>("/tasks/tags") });
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["tasks"] });
     void qc.invalidateQueries({ queryKey: ["overview"] });
+    void qc.invalidateQueries({ queryKey: ["projects"] });
   };
 
   const createTask = useMutation({
@@ -110,10 +119,18 @@ export function TasksPage() {
         priority: task.priority,
         tag: task.tag ?? undefined,
         dueDay: task.dueDay ? dayjs(task.dueDay) : null,
+        projectId: task.projectId ?? null,
       });
     } else {
       setCreating(true);
-      form.setFieldsValue({ title: "", priority: "normal", dueDay: null, tag: undefined, notes: undefined });
+      form.setFieldsValue({
+        title: "",
+        priority: "normal",
+        dueDay: null,
+        tag: undefined,
+        notes: undefined,
+        projectId: projectFilter && projectFilter !== "none" ? Number(projectFilter) : null,
+      });
     }
   };
 
@@ -125,6 +142,7 @@ export function TasksPage() {
       priority: values.priority,
       tag: values.tag || undefined,
       dueDay: values.dueDay ? (values.dueDay as dayjs.Dayjs).format("YYYY-MM-DD") : undefined,
+      projectId: values.projectId ?? null,
     };
     if (editing) updateTask.mutate({ id: editing.id, body });
     else createTask.mutate(body);
@@ -187,6 +205,17 @@ export function TasksPage() {
           onChange={setTagFilter}
           options={(tags.data ?? []).map((t) => ({ label: t, value: t }))}
         />
+        <Select
+          allowClear
+          placeholder="按项目筛选"
+          style={{ minWidth: 160 }}
+          value={projectFilter}
+          onChange={setProjectFilter}
+          options={[
+            { label: "未挂项目", value: "none" },
+            ...(projects.data ?? []).map((p) => ({ label: p.name, value: String(p.id) })),
+          ]}
+        />
         {tasks.isFetching && <Spin size="small" />}
       </div>
 
@@ -214,6 +243,7 @@ export function TasksPage() {
                         {t.title}
                       </span>
                       {t.priority !== "normal" && <Tag color={PRIORITY_COLOR[t.priority]}>{TASK_PRIORITY_LABEL[t.priority]}</Tag>}
+                      {t.project && <Tag color="cyan" className="!m-0">{t.project.name}</Tag>}
                     </div>
                     {(t.notes || t.tag || t.dueDay) && (
                       <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
@@ -283,6 +313,13 @@ export function TasksPage() {
           </div>
           <Form.Item name="dueDay" label="截止日">
             <DatePicker style={{ width: "100%" }} placeholder="可选" />
+          </Form.Item>
+          <Form.Item name="projectId" label="所属项目（可选）">
+            <Select
+              allowClear
+              placeholder="挂到某个项目下"
+              options={(projects.data ?? []).map((p) => ({ label: p.name, value: p.id }))}
+            />
           </Form.Item>
           <Form.Item name="notes" label="备注">
             <Input.TextArea rows={3} placeholder="补充细节（可选）" maxLength={2000} />

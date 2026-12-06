@@ -5,12 +5,15 @@ import {
   BarChartOutlined,
   BellOutlined,
   BookOutlined,
+  CalendarOutlined,
   CheckSquareOutlined,
+  CloudDownloadOutlined,
   ContactsOutlined,
   EyeOutlined,
   FileTextOutlined,
   FireOutlined,
   FolderOutlined,
+  HeartOutlined,
   MoonOutlined,
   SunOutlined,
   WalletOutlined,
@@ -25,6 +28,7 @@ const NAV_ITEMS = [
     children: [
       { key: "/", icon: <SunOutlined />, label: "今日" },
       { key: "/tasks", icon: <CheckSquareOutlined />, label: "任务" },
+      { key: "/calendar", icon: <CalendarOutlined />, label: "日历" },
       { key: "/habits", icon: <FireOutlined />, label: "习惯" },
     ],
   },
@@ -35,6 +39,7 @@ const NAV_ITEMS = [
       { key: "/ledger", icon: <WalletOutlined />, label: "记账" },
       { key: "/diary", icon: <BookOutlined />, label: "日记" },
       { key: "/monitors", icon: <EyeOutlined />, label: "监控" },
+      { key: "/health", icon: <HeartOutlined />, label: "健康" },
     ],
   },
   {
@@ -47,6 +52,7 @@ const NAV_ITEMS = [
     label: "洞察",
     children: [
       { key: "/reports", icon: <BarChartOutlined />, label: "周报月报" },
+      { key: "/backup", icon: <CloudDownloadOutlined />, label: "数据备份" },
     ],
   },
   {
@@ -68,16 +74,19 @@ const NAV_ITEMS = [
 const TITLES: Record<string, string> = {
   "/": "今日 · LifeOS",
   "/tasks": "任务收集箱 · LifeOS",
+  "/calendar": "任务日历 · LifeOS",
   "/habits": "习惯打卡 · LifeOS",
   "/ledger": "记账 · LifeOS",
   "/diary": "日记 · LifeOS",
   "/monitors": "监控提醒 · LifeOS",
+  "/health": "健康记录 · LifeOS",
   "/goals": "目标进度 · LifeOS",
   "/projects": "项目档案 · LifeOS",
   "/notes": "知识库 · LifeOS",
   "/renewals": "到期提醒 · LifeOS",
   "/leads": "线索跟进 · LifeOS",
   "/reports": "周报月报 · LifeOS",
+  "/backup": "数据备份 · LifeOS",
 };
 
 export function AppLayout({ mode, onToggleTheme }: { mode: ThemeMode; onToggleTheme: () => void }) {

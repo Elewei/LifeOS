@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Spin, Typography } from "antd";
-import { DeleteOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
+import { App, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Spin, Tag, Typography } from "antd";
+import { DeleteOutlined, EditOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
 import { LEDGER_CATEGORY_EMOJI, localMonth, shiftMonth } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { prettyDay, yuan } from "../lib/format";
-import type { LedgerEntry, LedgerSummary } from "../lib/types";
+import type { LedgerEntry, LedgerSummary, Project } from "../lib/types";
 import { PageHeader } from "../components/PageHeader";
 
 interface EntryFormValues {
@@ -15,6 +15,7 @@ interface EntryFormValues {
   category: string;
   day: dayjs.Dayjs;
   memo?: string;
+  projectId?: number | null;
 }
 
 /** 手绘 6 个月趋势：收入/支出双柱 */
@@ -48,20 +49,27 @@ export function LedgerPage() {
   const qc = useQueryClient();
   const [month, setMonth] = useState(localMonth());
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<LedgerEntry | null>(null);
+  const [projectFilter, setProjectFilter] = useState<string | undefined>();
   const [form] = Form.useForm<EntryFormValues>();
 
   const entries = useQuery({
-    queryKey: ["ledger", month],
-    queryFn: () => api.get<LedgerEntry[]>(`/ledger?month=${month}`),
+    queryKey: ["ledger", month, projectFilter],
+    queryFn: () =>
+      api.get<LedgerEntry[]>(
+        `/ledger?month=${month}${projectFilter ? `&projectId=${encodeURIComponent(projectFilter)}` : ""}`,
+      ),
   });
   const summary = useQuery({
     queryKey: ["ledger-summary", month],
     queryFn: () => api.get<LedgerSummary>(`/ledger/summary?month=${month}`),
   });
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["ledger"] });
     void qc.invalidateQueries({ queryKey: ["overview"] });
+    void qc.invalidateQueries({ queryKey: ["projects"] });
   };
 
   const createEntry = useMutation({
@@ -70,6 +78,15 @@ export function LedgerPage() {
       invalidate();
       setCreating(false);
       void message.success("已记一笔");
+    },
+    onError: (e: Error) => void message.error(e.message),
+  });
+  const updateEntry = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api.patch(`/ledger/${id}`, body),
+    onSuccess: () => {
+      invalidate();
+      setEditing(null);
+      void message.success("已保存");
     },
     onError: (e: Error) => void message.error(e.message),
   });
@@ -89,18 +106,42 @@ export function LedgerPage() {
 
   const submitForm = async () => {
     const values = await form.validateFields();
-    createEntry.mutate({
+    const body = {
       kind: values.kind,
       amount: values.amount,
       category: values.category,
       day: values.day.format("YYYY-MM-DD"),
-      memo: values.memo || undefined,
-    });
+      memo: values.memo || null,
+      projectId: values.projectId ?? null,
+    };
+    if (editing) updateEntry.mutate({ id: editing.id, body });
+    else createEntry.mutate(body);
   };
 
   const openCreate = () => {
+    setEditing(null);
     setCreating(true);
-    form.setFieldsValue({ kind: "expense", amount: undefined, category: undefined, day: dayjs(), memo: undefined });
+    form.setFieldsValue({
+      kind: "expense",
+      amount: undefined,
+      category: undefined,
+      day: dayjs(),
+      memo: undefined,
+      projectId: projectFilter && projectFilter !== "none" ? Number(projectFilter) : null,
+    });
+  };
+
+  const openEdit = (e: LedgerEntry) => {
+    setCreating(false);
+    setEditing(e);
+    form.setFieldsValue({
+      kind: e.kind,
+      amount: e.cents / 100,
+      category: e.category,
+      day: dayjs(e.spentOn),
+      memo: e.memo ?? undefined,
+      projectId: e.projectId ?? null,
+    });
   };
 
   const stepMonth = (delta: number) => setMonth((m) => shiftMonth(m, delta));
@@ -220,10 +261,21 @@ export function LedgerPage() {
 
           {/* 流水列表 */}
           <section className="card-modern mt-4 overflow-hidden px-2 py-1">
-            <header className="px-3 pb-1 pt-3">
+            <header className="flex flex-wrap items-center justify-between gap-3 px-3 pb-1 pt-3">
               <Typography.Text strong className="text-[15px]">
                 流水明细（{(entries.data ?? []).length} 笔）
               </Typography.Text>
+              <Select
+                allowClear
+                placeholder="按项目筛选"
+                style={{ minWidth: 160 }}
+                value={projectFilter}
+                onChange={setProjectFilter}
+                options={[
+                  { label: "未挂项目", value: "none" },
+                  ...(projects.data ?? []).map((p) => ({ label: p.name, value: String(p.id) })),
+                ]}
+              />
             </header>
             {(entries.data ?? []).length === 0 ? (
               <Empty className="py-10" image={Empty.PRESENTED_IMAGE_SIMPLE} description="本月还没有记录" />
@@ -237,6 +289,7 @@ export function LedgerPage() {
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px]">
                         {e.category}
+                        {e.project && <Tag color="cyan" className="!ml-2 !mr-0">{e.project.name}</Tag>}
                         {e.memo && <span className="ml-2 text-xs text-neutral-500">{e.memo}</span>}
                       </div>
                       <div className="text-xs text-neutral-400">{prettyDay(e.spentOn)}</div>
@@ -249,6 +302,14 @@ export function LedgerPage() {
                       {e.kind === "income" ? "+" : "-"}
                       {yuan(e.cents / 100, false)}
                     </Typography.Text>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<EditOutlined />}
+                      className="opacity-0 transition group-hover:opacity-100"
+                      onClick={() => openEdit(e)}
+                      aria-label="编辑"
+                    />
                     <Popconfirm
                       title="删除这笔记录？"
                       okText="删除"
@@ -273,16 +334,19 @@ export function LedgerPage() {
         </>
       )}
 
-      {/* 记一笔弹窗 */}
+      {/* 记一笔 / 编辑弹窗 */}
       <Modal
-        title="记一笔"
-        open={creating}
-        onCancel={() => setCreating(false)}
+        title={editing ? "编辑这笔记录" : "记一笔"}
+        open={creating || Boolean(editing)}
+        onCancel={() => {
+          setCreating(false);
+          setEditing(null);
+        }}
         onOk={() => void submitForm()}
-        okText="保存"
+        okText={editing ? "保存" : "保存"}
         cancelText="取消"
         destroyOnClose
-        confirmLoading={createEntry.isPending}
+        confirmLoading={createEntry.isPending || updateEntry.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">
           <Form.Item name="kind" label="类型" initialValue="expense">
@@ -304,6 +368,13 @@ export function LedgerPage() {
           </div>
           <Form.Item name="category" label="分类" rules={[{ required: true, message: "请选择分类" }]}>
             <Select options={categoryOptions} placeholder="选择分类" showSearch />
+          </Form.Item>
+          <Form.Item name="projectId" label="所属项目（可选）">
+            <Select
+              allowClear
+              placeholder="挂到某个项目下，用于按项目看收支"
+              options={(projects.data ?? []).map((p) => ({ label: p.name, value: p.id }))}
+            />
           </Form.Item>
           <Form.Item name="memo" label="备注">
             <Input placeholder="和谁、买了什么（可选）" maxLength={200} />

@@ -1,13 +1,30 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Body, Controller, Get, Injectable, Logger, Post } from "@nestjs/common";
+import { Interval } from "@nestjs/schedule";
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
 import { z } from "zod";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
 
-/**
- * 本地优先数据边界（调研报告 §6.1-5）：
- * 一键导出全量 JSON；恢复支持 replace（清空后写入）或 merge（逐表跳过已存在 id）。
- * 导出文件请放用户自己选择的目录（iCloud Drive / NAS 同步目录均可）。
- */
+/** 备份文件里 data 字段的完整表清单（新增表必须同步这里，否则会漏备份） */
+const TABLES = [
+  "tasks",
+  "habits",
+  "habitChecks",
+  "ledgerEntries",
+  "diaryEntries",
+  "goals",
+  "notes",
+  "projects",
+  "renewals",
+  "leads",
+  "monitorItems",
+  "monitorSamples",
+  "reflections",
+  "healthLogs",
+  "healthSources",
+] as const;
+
 const RestoreDto = z.object({
   mode: z.enum(["replace", "merge"]).default("merge"),
   data: z.object({
@@ -24,16 +41,29 @@ const RestoreDto = z.object({
     monitorItems: z.array(z.record(z.unknown())).default([]),
     monitorSamples: z.array(z.record(z.unknown())).default([]),
     reflections: z.array(z.record(z.unknown())).default([]),
+    healthLogs: z.array(z.record(z.unknown())).default([]),
+    healthSources: z.array(z.record(z.unknown())).default([]),
   }),
 });
 
-@Controller("backup")
-export class BackupController {
+const SettingDto = z.object({
+  dir: z.string().trim().max(500).nullish(),
+  enabled: z.boolean().optional(),
+  keepCount: z.number().int().min(1).max(365).optional(),
+});
+
+/** 定时自动备份：每 30 分钟看一眼，当天只跑一次 */
+const TICK_MS = 30 * 60 * 1000;
+
+@Injectable()
+export class BackupService {
+  private readonly logger = new Logger(BackupService.name);
+  private running = false;
+
   constructor(private readonly db: PrismaService) {}
 
   /** 全量导出：单 JSON，含全部业务表。字段名与 Prisma 一致，可直接回灌。 */
-  @Get("export")
-  async export() {
+  async exportAll() {
     const data = {
       tasks: await this.db.task.findMany(),
       habits: await this.db.habit.findMany(),
@@ -48,13 +78,131 @@ export class BackupController {
       monitorItems: await this.db.monitorItem.findMany(),
       monitorSamples: await this.db.monitorSample.findMany(),
       reflections: await this.db.reflection.findMany(),
+      healthLogs: await this.db.healthLog.findMany(),
+      healthSources: await this.db.healthSource.findMany(),
     };
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       app: "LifeOS",
+      tables: TABLES,
       data,
     };
+  }
+
+  /** 设置单行（没有则建默认行） */
+  async setting() {
+    const current = await this.db.backupSetting.findFirst();
+    if (current) return current;
+    return this.db.backupSetting.create({ data: {} });
+  }
+
+  async updateSetting(dto: z.infer<typeof SettingDto>) {
+    const current = await this.setting();
+    return this.db.backupSetting.update({ where: { id: current.id }, data: dto });
+  }
+
+  /** 写一份备份到磁盘，并按 keepCount 清理旧文件 */
+  async writeToDisk(dir: string, keepCount: number) {
+    const payload = await this.exportAll();
+    await fs.mkdir(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const filePath = path.join(dir, `lifeos-backup-${stamp}.json`);
+    await fs.writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
+
+    const files = (await fs.readdir(dir))
+      .filter((f) => /^lifeos-backup-.*\.json$/.test(f))
+      .sort()
+      .reverse();
+    for (const old of files.slice(keepCount)) {
+      await fs.unlink(path.join(dir, old)).catch(() => undefined);
+    }
+
+    const setting = await this.setting();
+    await this.db.backupSetting.update({
+      where: { id: setting.id },
+      data: { lastRunAt: new Date(), lastError: null, lastFilePath: filePath },
+    });
+    return { filePath, kept: Math.min(files.length, keepCount) };
+  }
+
+  /** 当天是否还没自动备份过 */
+  async dueToday(): Promise<boolean> {
+    const s = await this.setting();
+    if (!s.enabled || !s.dir) return false;
+    if (!s.lastRunAt) return true;
+    return s.lastRunAt.toISOString().slice(0, 10) !== new Date().toISOString().slice(0, 10);
+  }
+
+  /** 执行一次自动备份；失败原因落到 lastError */
+  async runAuto(): Promise<void> {
+    const s = await this.setting();
+    if (!s.dir) return;
+    try {
+      const { filePath } = await this.writeToDisk(s.dir, s.keepCount);
+      this.logger.log(`auto backup written: ${filePath}`);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "备份失败";
+      await this.db.backupSetting
+        .update({ where: { id: s.id }, data: { lastError: message.slice(0, 300) } })
+        .catch(() => undefined);
+      this.logger.warn(`auto backup failed: ${message}`);
+    }
+  }
+
+  /** 每 30 分钟巡检；当天只跑一次 */
+  @Interval(TICK_MS)
+  async tick(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      if (!(await this.dueToday())) return;
+      await this.runAuto();
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
+@Controller("backup")
+export class BackupController {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly service: BackupService,
+  ) {}
+
+  /** 全量导出（前端直接下载） */
+  @Get("export")
+  export() {
+    return this.service.exportAll();
+  }
+
+  /** 备份设置（单行） */
+  @Get("setting")
+  setting() {
+    return this.service.setting();
+  }
+
+  @Post("setting")
+  updateSetting(@Body(new ZodPipe(SettingDto)) dto: z.infer<typeof SettingDto>) {
+    return this.service.updateSetting(dto);
+  }
+
+  /** 立即备份到设置里的目录 */
+  @Post("run")
+  async run() {
+    const s = await this.service.setting();
+    if (!s.dir) return { ok: false, error: "还没有配置备份目录" };
+    try {
+      const res = await this.service.writeToDisk(s.dir, s.keepCount);
+      return { ok: true, ...res };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "备份失败";
+      await this.db.backupSetting
+        .update({ where: { id: s.id }, data: { lastError: message.slice(0, 300) } })
+        .catch(() => undefined);
+      return { ok: false, error: message };
+    }
   }
 
   /** 恢复：replace 清空后按导出结构写入；merge 跳过与现有 id 冲突的行。 */
@@ -79,6 +227,8 @@ export class BackupController {
         this.db.renewal.deleteMany(),
         this.db.lead.deleteMany(),
         this.db.reflection.deleteMany(),
+        this.db.healthLog.deleteMany(),
+        this.db.healthSource.deleteMany(),
       ]);
     }
 
@@ -146,6 +296,16 @@ export class BackupController {
     for (const row of data.reflections) {
       if (mode === "merge" && (await this.db.reflection.findFirst({ where: { periodKey: row.periodKey as string, kind: row.kind as string } }))) continue;
       await this.db.reflection.create({ data: row as never });
+      inserted++;
+    }
+    for (const row of data.healthLogs) {
+      if (mode === "merge" && (await this.db.healthLog.findUnique({ where: { day: row.day as string } }))) continue;
+      await this.db.healthLog.create({ data: row as never });
+      inserted++;
+    }
+    for (const row of data.healthSources) {
+      if (mode === "merge" && (await this.db.healthSource.findUnique({ where: { id: row.id as number } }))) continue;
+      await this.db.healthSource.create({ data: row as never });
       inserted++;
     }
 

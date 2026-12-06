@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, centsToYuan, firstDayOfMonth, localDay, localMonth, shiftMonth, yuanToCents } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -12,19 +12,35 @@ const CreateEntry = z.object({
   category: z.string().trim().min(1).max(20),
   memo: z.string().trim().max(200).optional(),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  projectId: z.number().int().positive().nullish(),
 });
+
+const UpdateEntry = z.object({
+  kind: z.enum(["expense", "income"]).optional(),
+  amount: z.number().positive().max(10_000_000).optional(),
+  category: z.string().trim().min(1).max(20).optional(),
+  memo: z.string().trim().max(200).nullish(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  projectId: z.number().int().positive().nullish(),
+});
+
+const WITH_PROJECT = { project: { select: { id: true, name: true } } } as const;
 
 @Controller("ledger")
 export class LedgerController {
   constructor(private readonly db: PrismaService) {}
 
-  /** 某月流水（默认当月），按日期倒序 */
+  /** 某月流水（默认当月），按日期倒序；projectId 可按项目筛（none=未挂项目） */
   @Get()
-  list(@Query("month") month?: string) {
+  list(@Query("month") month?: string, @Query("projectId") projectId?: string) {
     const [gte, lt] = monthBounds(month);
     return this.db.ledgerEntry.findMany({
-      where: { spentOn: { gte, lt } },
+      where: {
+        spentOn: { gte, lt },
+        ...(projectId === "none" ? { projectId: null } : projectId ? { projectId: Number(projectId) } : {}),
+      },
       orderBy: [{ spentOn: "desc" }, { id: "desc" }],
+      include: WITH_PROJECT,
       take: 400,
     });
   }
@@ -34,7 +50,23 @@ export class LedgerController {
     const { amount, day, ...rest } = dto;
     return this.db.ledgerEntry.create({
       data: { ...rest, cents: yuanToCents(amount), spentOn: day ?? localDay() },
+      include: WITH_PROJECT,
     });
+  }
+
+  /** 改一笔：金额改元→分；未传的字段不动 */
+  @Patch(":id")
+  async update(@Param("id", ParseIntPipe) id: number, @Body(new ZodPipe(UpdateEntry)) dto: z.infer<typeof UpdateEntry>) {
+    const { amount, day, ...rest } = dto;
+    await this.db.ledgerEntry.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(amount !== undefined ? { cents: yuanToCents(amount) } : {}),
+        ...(day !== undefined ? { spentOn: day } : {}),
+      },
+    });
+    return this.db.ledgerEntry.findUniqueOrThrow({ where: { id }, include: WITH_PROJECT });
   }
 
   @Delete(":id")

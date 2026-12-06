@@ -209,3 +209,49 @@ model MonitorSample {
 
   @@index([itemId, takenAt])
 }
+
+/// 健康记录 —— 一天一行：体重 / 运动 / 睡眠（可只填其中几项）
+/// 体重存克（整数）、睡眠存分钟，遵循"能整数就不浮点"的约定
+model HealthLog {
+  id              Int      @id @default(autoincrement())
+  day             String   @unique // YYYY-MM-DD
+  weightGrams     Int? // 体重（克），如 72400 = 72.4kg
+  exerciseMinutes Int? // 当日运动分钟
+  exerciseKind    String? // 跑步 | 力量 | 骑行 | 游泳 | 球类 | 其他
+  sleepMinutes    Int? // 昨晚睡眠时长（分钟）
+  sleepWindow     String? // 作息区间展示用，如 "23:40–07:10"
+  deepSleepPct    Int? // 深睡占比 0-100
+  source          String   @default("manual") // manual | auto
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([day])
+}
+
+/// 健康数据源 —— 单行配置：从手表/体脂秤的 JSON 接口自动采集（同监控模块的抓取模式）
+model HealthSource {
+  id            Int       @id @default(autoincrement())
+  url           String?
+  weightPath    String? // JSON 点路径，如 data.weightKg
+  exercisePath  String?
+  sleepPath     String?
+  deepSleepPath String?
+  enabled       Boolean   @default(false)
+  lastFetchedAt DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/// 备份设置 —— 单行配置：定时自动导出到本地目录（本地优先的数据边界）
+model BackupSetting {
+  id            Int       @id @default(autoincrement())
+  dir           String? // 导出目录绝对路径，如 /Users/me/LifeOS-backups
+  enabled       Boolean   @default(false)
+  keepCount     Int       @default(14) // 保留最近几份
+  lastRunAt     DateTime?
+  lastError     String?
+  lastFilePath  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   App,
   Button,
+  Checkbox,
+  Drawer,
   Empty,
   Form,
   Input,
@@ -15,9 +17,9 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { DeleteOutlined, EditOutlined, ExportOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, ExportOutlined, FolderOpenOutlined, PlusOutlined } from "@ant-design/icons";
 import { api } from "../lib/api";
-import type { Project, ProjectStatus } from "../lib/types";
+import type { LedgerEntry, Project, ProjectStatus, Task } from "../lib/types";
 import { PageHeader } from "../components/PageHeader";
 
 const STATUS_META: Record<ProjectStatus, { label: string; color: string }> = {
@@ -36,6 +38,13 @@ interface ProjectFormValues {
   note?: string;
 }
 
+/** GET /projects/:id —— 项目下的任务与账单 */
+interface ProjectDetail {
+  project: Project;
+  tasks: Task[];
+  entries: LedgerEntry[];
+}
+
 function yuan(n: number): string {
   return `¥${n.toFixed(2)}`;
 }
@@ -46,10 +55,24 @@ export function ProjectsPage() {
   const [filter, setFilter] = useState<"all" | ProjectStatus>("all");
   const [editing, setEditing] = useState<Project | null>(null);
   const [creating, setCreating] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [form] = Form.useForm<ProjectFormValues>();
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
-  const invalidate = () => void qc.invalidateQueries({ queryKey: ["projects"] });
+  const detail = useQuery({
+    queryKey: ["project-detail", detailId],
+    queryFn: () => api.get<ProjectDetail>(`/projects/${detailId}`),
+    enabled: detailId != null,
+  });
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["projects"] });
+    void qc.invalidateQueries({ queryKey: ["project-detail"] });
+  };
+
+  const toggleTask = useMutation({
+    mutationFn: (id: number) => api.post(`/tasks/${id}/toggle`),
+    onSuccess: invalidate,
+  });
 
   const create = useMutation({
     mutationFn: (body: ProjectFormValues) => api.post("/projects", body),
@@ -152,6 +175,9 @@ export function ProjectsPage() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    <Tooltip title="查看任务与账单">
+                      <Button type="text" size="small" icon={<FolderOpenOutlined />} onClick={() => setDetailId(p.id)} aria-label="详情" />
+                    </Tooltip>
                     {p.entryUrl && (
                       <Tooltip title="打开入口">
                         <Button
@@ -233,6 +259,69 @@ export function ProjectsPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      {/* 项目详情抽屉：任务 + 账单 */}
+      <Drawer
+        title={detail.data?.project.name ?? "项目详情"}
+        placement="right"
+        width={520}
+        open={detailId != null}
+        onClose={() => setDetailId(null)}
+      >
+        {detail.isLoading || !detail.data ? (
+          <Skeleton active paragraph={{ rows: 8 }} />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <section>
+              <Typography.Text strong className="text-[14px]">
+                任务（{detail.data.tasks.length}）
+              </Typography.Text>
+              {detail.data.tasks.length === 0 ? (
+                <Empty className="py-6" image={Empty.PRESENTED_IMAGE_SIMPLE} description="这个项目下还没有任务" />
+              ) : (
+                <ul className="mt-2 divide-y divide-black/5 dark:divide-white/5">
+                  {detail.data.tasks.map((t) => (
+                    <li key={t.id} className="flex items-center gap-3 py-2.5">
+                      <Checkbox checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} />
+                      <span className={`min-w-0 flex-1 truncate text-[14px] ${t.doneAt ? "text-neutral-400 line-through" : ""}`}>
+                        {t.title}
+                      </span>
+                      {t.dueDay && <span className="shrink-0 text-xs text-neutral-400">{t.dueDay.slice(5)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section>
+              <Typography.Text strong className="text-[14px]">
+                收支（{detail.data.entries.length}）
+              </Typography.Text>
+              {detail.data.entries.length === 0 ? (
+                <Empty className="py-6" image={Empty.PRESENTED_IMAGE_SIMPLE} description="这个项目下还没有账单" />
+              ) : (
+                <ul className="mt-2 divide-y divide-black/5 dark:divide-white/5">
+                  {detail.data.entries.map((e) => (
+                    <li key={e.id} className="flex items-center gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14px]">{e.category}</div>
+                        <div className="text-xs text-neutral-400">
+                          {e.spentOn}
+                          {e.memo && ` · ${e.memo}`}
+                        </div>
+                      </div>
+                      <span className="tabular-nums text-[14px]" style={{ color: e.kind === "income" ? "#059669" : "inherit" }}>
+                        {e.kind === "income" ? "+" : "-"}
+                        {yuan(e.cents / 100)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

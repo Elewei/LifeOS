@@ -1,6 +1,10 @@
 import { Global, Module } from "@nestjs/common";
-import { BackupController } from "./backup.controller";
+import { BackupController, BackupService } from "./backup.controller";
 
 @Global()
-@Module({ controllers: [BackupController] })
+@Module({
+  controllers: [BackupController],
+  providers: [BackupService],
+  exports: [BackupService],
+})
 export class BackupModule {}
