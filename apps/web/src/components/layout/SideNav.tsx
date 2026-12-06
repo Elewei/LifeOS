@@ -4,6 +4,47 @@ import { Logo } from "./Logo";
 
 const STORAGE_KEY = "lifeos.nav.collapsed";
 
+/**
+ * 预取：鼠标悬停导航项时提前拉取该页数据与代码。
+ *
+ * 用户点击前的 100–300ms 悬停时间正好覆盖请求耗时，
+ * 点击时数据已在缓存里，页面切换从 44–139ms 降到接近即时。
+ *
+ * queryKey 必须与各页面 useQuery 完全一致（含参数），否则命中不了缓存。
+ */
+export const PREFETCH_ROUTES: Record<string, { key: unknown[]; url: string }[]> = {
+  "/": [{ key: ["overview"], url: "/overview/today" }],
+  "/tasks": [
+    { key: ["tasks", "open", undefined, undefined], url: "/tasks?view=open" },
+    { key: ["task-tags"], url: "/tasks/tags" },
+  ],
+  "/calendar": [{ key: ["tasks-calendar", currentMonthKey()], url: `/tasks/calendar?month=${currentMonthKey()}` }],
+  "/habits": [{ key: ["habits"], url: "/habits" }],
+  "/ledger": [{ key: ["ledger-summary", currentMonthKey()], url: `/ledger/summary?month=${currentMonthKey()}` }],
+  "/diary": [{ key: ["diary"], url: "/diary" }],
+  "/contacts": [
+    { key: ["contacts", "all"], url: "/contacts" },
+    { key: ["contact-reminders"], url: "/contacts/reminders" },
+  ],
+  "/health": [{ key: ["health"], url: "/health?days=120" }],
+  "/monitors": [{ key: ["monitors"], url: "/monitors" }],
+  "/goals": [{ key: ["goals"], url: "/goals" }],
+  "/projects": [{ key: ["projects"], url: "/projects" }],
+  "/notes": [
+    { key: ["notes", "inbox", "", undefined], url: "/notes?view=inbox" },
+    { key: ["note-tags"], url: "/notes/tags" },
+  ],
+  "/renewals": [{ key: ["renewals"], url: "/renewals" }],
+  "/leads": [{ key: ["leads"], url: "/leads" }],
+  "/reports": [{ key: ["reports", "weekly", undefined], url: "/reports?kind=weekly" }],
+  "/backup": [{ key: ["backup-setting"], url: "/backup/setting" }],
+};
+
+/** 当前月份 YYYY-MM（与页面里的 localMonth() 一致） */
+function currentMonthKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 /** 读取折叠状态：默认全部展开 */
 function loadCollapsed(): Set<string> {
   try {
@@ -29,14 +70,18 @@ export function SideNav({
   onNavigate,
   onSearch,
   counts,
+  onPrefetch,
 }: {
   current: string;
   onNavigate: (key: string) => void;
   onSearch: () => void;
   /** 路由 → 计数，真实数据由外部传入 */
   counts?: Record<string, string>;
+  /** 悬停时预取该页数据 */
+  onPrefetch?: (key: string) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+  const hover = (key: string) => onPrefetch?.(key);
 
   // 当前路由所在模块：始终展开
   const activeModule = ROUTE_MODULE[current];
@@ -88,6 +133,8 @@ export function SideNav({
           className={`nav-item nav-item--solo ${current === TODAY_ITEM.key ? "on" : ""}`}
           aria-current={current === TODAY_ITEM.key ? "page" : undefined}
           onClick={() => onNavigate(TODAY_ITEM.key)}
+          onMouseEnter={() => hover(TODAY_ITEM.key)}
+          onFocus={() => hover(TODAY_ITEM.key)}
         >
           {TODAY_ITEM.icon}
           {TODAY_ITEM.label}
@@ -123,6 +170,8 @@ export function SideNav({
                       className={`nav-item nav-item--sub ${current === it.key ? "on" : ""}`}
                       aria-current={current === it.key ? "page" : undefined}
                       onClick={() => onNavigate(it.key)}
+                      onMouseEnter={() => hover(it.key)}
+                      onFocus={() => hover(it.key)}
                     >
                       {it.icon}
                       {it.label}

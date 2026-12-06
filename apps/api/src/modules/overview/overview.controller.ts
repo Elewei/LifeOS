@@ -18,13 +18,14 @@ export class OverviewController {
     const todayStart = new Date(`${today}T00:00:00`);
     const weekStart = mondayOf(today);
 
-    const [openTasksRaw, doneToday, overdueCount, habits, monthEntries, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive, expiringRenewals, inboxNotes, activeProjects, todayHealth, weekHealth] =
+    const [openTasksRaw, openCount, doneToday, overdueCount, habits, monthSums, todayEntries, latestDiary, activeGoals, monitorAlerts, monitorActive, expiringRenewals, inboxNotes, activeProjects, todayHealth, weekHealthSum] =
       await Promise.all([
         this.db.task.findMany({
           where: { doneAt: null },
           orderBy: { createdAt: "desc" },
-          take: 40,
+          take: 8,
         }),
+        this.db.task.count({ where: { doneAt: null } }),
         this.db.task.count({ where: { doneAt: { gte: todayStart } } }),
         this.db.task.count({ where: { doneAt: null, dueDay: { lt: today, not: null } } }),
         this.db.habit.findMany({
@@ -32,8 +33,13 @@ export class OverviewController {
           orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
           include: { checks: { where: { day: { gte: today } } } },
         }),
-        this.db.ledgerEntry.findMany({ where: { spentOn: { gte: firstDayOfMonth(month), lt: monthEnd(month) } } }),
-        this.db.ledgerEntry.findMany({ where: { spentOn: today } }),
+        // 月度收支用 SQL 聚合，不拉全月流水（数据量大时差距明显）
+        this.db.ledgerEntry.groupBy({
+          by: ["kind"],
+          where: { spentOn: { gte: firstDayOfMonth(month), lt: monthEnd(month) } },
+          _sum: { cents: true },
+        }),
+        this.db.ledgerEntry.findMany({ where: { spentOn: today }, select: { kind: true, cents: true } }),
         this.db.diaryEntry.findFirst({ orderBy: [{ day: "desc" }, { id: "desc" }] }),
         this.db.goal.findMany({ where: { stage: "active" }, orderBy: { id: "desc" } }),
         this.monitors.buyAlerts(),
@@ -42,9 +48,13 @@ export class OverviewController {
         this.db.renewal.findMany({ where: { dueDay: { gte: today, lte: lifeDayShift(today, 30) } }, orderBy: { dueDay: "asc" } }),
         this.db.note.count({ where: { inbox: true } }),
         this.db.project.findMany({ where: { status: { in: ["active", "idea"] } }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, name: true, status: true, nextAction: true } }),
-        // 健康：今日一行 + 本周（周一至今）运动累计
+        // 健康：今日一行 + 本周运动累计（SQL 求和，不拉多行）
         this.db.healthLog.findUnique({ where: { day: today } }),
-        this.db.healthLog.findMany({ where: { day: { gte: weekStart, lte: today } }, select: { exerciseMinutes: true } }),
+        this.db.healthLog.aggregate({
+          where: { day: { gte: weekStart, lte: today } },
+          _sum: { exerciseMinutes: true },
+          _count: { _all: true },
+        }),
       ]);
 
     // priority 是字符串，SQLite 字典序不符合业务顺序，按秩排
@@ -55,8 +65,6 @@ export class OverviewController {
           (RANK[a.priority] ?? 9) - (RANK[b.priority] ?? 9) || b.createdAt.getTime() - a.createdAt.getTime(),
       )
       .slice(0, 8);
-
-    const openCount = await this.db.task.count({ where: { doneAt: null } });
 
     const habitItems = habits.map((h) => ({
       id: h.id,
@@ -70,7 +78,9 @@ export class OverviewController {
     const habitsDone = habitItems.filter((h) => h.checkedToday).length;
 
     // 联系人提醒：14 天内生日 + 逾期未联系（与 /contacts/reminders 同一套判定）
+    // 只拉有生日或有期望频率的行，其余联系人无需参与计算
     const contactRows = await this.db.contact.findMany({
+      where: { OR: [{ birthday: { not: null } }, { contactFreqDays: { not: null } }] },
       include: { interactions: { orderBy: [{ day: "desc" }, { id: "desc" }], take: 1 } },
     });
     const contactBirthdays: { id: number; name: string; daysLeft: number }[] = [];
@@ -89,12 +99,16 @@ export class OverviewController {
     contactBirthdays.sort((a, b) => a.daysLeft - b.daysLeft);
     contactOverdue.sort((a, b) => (b.daysSinceContact ?? 9999) - (a.daysSinceContact ?? 9999));
 
+    // 月度收支来自 SQL groupBy 的聚合结果
+    const monthExpenseCents = monthSums.find((g) => g.kind === "expense")?._sum.cents ?? 0;
+    const monthIncomeCents = monthSums.find((g) => g.kind === "income")?._sum.cents ?? 0;
+
     return {
       tasks: { openCount, doneToday, overdueCount, topOpen: openTasks },
       habits: { total: habitItems.length, doneToday: habitsDone, items: habitItems },
       ledger: {
-        monthExpenseYuan: centsToYuan(sum(monthEntries.filter((e) => e.kind === "expense").map((e) => e.cents))),
-        monthIncomeYuan: centsToYuan(sum(monthEntries.filter((e) => e.kind === "income").map((e) => e.cents))),
+        monthExpenseYuan: centsToYuan(monthExpenseCents),
+        monthIncomeYuan: centsToYuan(monthIncomeCents),
         todayExpenseYuan: centsToYuan(sum(todayEntries.filter((e) => e.kind === "expense").map((e) => e.cents))),
       },
       diary: latestDiary ? { id: latestDiary.id, day: latestDiary.day, mood: latestDiary.mood, heading: latestDiary.heading, body: latestDiary.body.slice(0, 120) } : null,
@@ -122,9 +136,9 @@ export class OverviewController {
               sleepMinutes: todayHealth.sleepMinutes,
             }
           : null,
-        weekExerciseMinutes: sum(weekHealth.map((h) => h.exerciseMinutes ?? 0)),
+        weekExerciseMinutes: weekHealthSum._sum.exerciseMinutes ?? 0,
         weekExerciseGoal: HEALTH_GOALS.weeklyExerciseMinutes,
-        loggedDays: weekHealth.length,
+        loggedDays: weekHealthSum._count._all,
       },
       contacts: {
         birthdays: contactBirthdays,
