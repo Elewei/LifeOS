@@ -358,7 +358,7 @@ export function CalendarPage() {
         onOk={() => void submitQuickAdd()}
         okText="加入"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={createTask.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">
@@ -387,7 +387,7 @@ export function CalendarPage() {
         onOk={() => void submitEdit()}
         okText="保存"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={updateTask.isPending}
         footer={
           editing ? (

@@ -294,7 +294,7 @@ export function TasksPage() {
         onOk={() => void submitForm()}
         okText={editing ? "保存" : "创建"}
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={updateTask.isPending || createTask.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">

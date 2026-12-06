@@ -345,7 +345,7 @@ export function LedgerPage() {
         onOk={() => void submitForm()}
         okText={editing ? "保存" : "保存"}
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={createEntry.isPending || updateEntry.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">

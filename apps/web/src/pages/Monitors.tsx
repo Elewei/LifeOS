@@ -340,7 +340,7 @@ export function MonitorsPage() {
         open={detailId != null}
         onClose={() => setDetailId(null)}
         width={720}
-        destroyOnClose
+        destroyOnHidden
       >
         {detail.data ? (
           <MonitorDetail
@@ -367,7 +367,7 @@ export function MonitorsPage() {
         onOk={() => void submitForm()}
         okText={editing ? "保存" : "创建"}
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={createItem.isPending || updateItem.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">

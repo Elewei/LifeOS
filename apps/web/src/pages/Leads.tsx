@@ -223,7 +223,7 @@ export function LeadsPage() {
         onOk={() => void submit()}
         okText={editing ? "保存" : "创建"}
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={create.isPending || update.isPending}
       >
         <Form form={form} layout="vertical" className="!pt-2">

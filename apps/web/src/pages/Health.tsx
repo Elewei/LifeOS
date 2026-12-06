@@ -440,7 +440,7 @@ export function HealthPage() {
         onOk={() => void submitSource()}
         okText="保存"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
         confirmLoading={saveSource.isPending}
       >
         <Typography.Paragraph type="secondary" className="!mb-3 !text-xs">

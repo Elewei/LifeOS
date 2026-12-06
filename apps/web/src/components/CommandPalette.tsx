@@ -103,7 +103,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       onCancel={onClose}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
       width={640}
       styles={{ body: { padding: 0 } }}
       title={null}
