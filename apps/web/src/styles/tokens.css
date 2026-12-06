@@ -43,6 +43,8 @@
   --yellow-2: #fff04d;
   --yellow-bg: rgba(255, 230, 0, 0.12);
   --yellow-line: rgba(255, 230, 0, 0.5);
+  /* 深底上黄色本身对比度充足，文字直接用主色 */
+  --yellow-ink: #ffe600;
 
   --orange: #ff8a1f;
   --orange-bg: rgba(255, 138, 31, 0.13);
@@ -174,11 +176,13 @@ html[data-theme="light"] {
   --text-3: rgba(22, 24, 26, 0.48);
   --text-4: rgba(22, 24, 26, 0.28);
 
-  /* 语义色：黄色压暗一档保证可读，底色改深色淡染 */
+  /* 语义色：黄色压暗保证可读，底色改深色淡染 */
   --yellow: #d9a400;
   --yellow-2: #b88a00;
   --yellow-bg: rgba(255, 230, 0, 0.2);
   --yellow-line: rgba(217, 164, 0, 0.55);
+  /* 黄色作为文字时需要更深才能在浅底上达到 4.5:1 */
+  --yellow-ink: #8a6800;
 
   --orange: #c75a00;
   --orange-bg: rgba(255, 138, 31, 0.14);

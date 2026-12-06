@@ -55,6 +55,7 @@
   color: var(--text-3);
 }
 .panel-title {
+  color: var(--text);
   font-family: var(--f-display);
   font-size: var(--fs-md);
   font-weight: 600;
@@ -82,7 +83,7 @@
     transform var(--t-fast) var(--ease);
 }
 .panel-more:hover {
-  color: var(--yellow);
+  color: var(--yellow-ink);
   transform: translateX(3px);
 }
 .panel-body {
@@ -155,6 +156,7 @@
   font-weight: 400;
 }
 .kpi-value {
+  color: var(--text);
   font-family: var(--f-mono);
   font-size: var(--fs-kpi);
   font-weight: 500;
@@ -193,7 +195,7 @@
 }
 .chip--yellow {
   border-color: var(--yellow-line);
-  color: var(--yellow);
+  color: var(--yellow-ink);
   background: var(--yellow-bg);
 }
 .chip--orange {
@@ -310,6 +312,7 @@
   min-width: 0;
 }
 .row-title {
+  color: var(--text);
   font-size: var(--fs-base);
   white-space: nowrap;
   overflow: hidden;
@@ -539,6 +542,7 @@
   color: var(--text-3);
 }
 .field-v {
+  color: var(--text);
   font-family: var(--f-mono);
   font-size: var(--fs-xl);
   margin-top: 6px;
@@ -548,7 +552,7 @@
   text-overflow: ellipsis;
 }
 .field-v--yellow {
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 .field-v--orange {
   color: var(--orange);
@@ -574,6 +578,7 @@
   flex-shrink: 0;
 }
 .kv-v {
+  color: var(--text);
   min-width: 0;
   flex: 1;
 }
@@ -661,6 +666,7 @@
   gap: 4px;
 }
 .tile-stat b {
+  color: var(--text);
   font-family: var(--f-mono);
   font-size: 18px;
   font-weight: 500;
@@ -676,7 +682,7 @@
   font-family: var(--f-mono);
   font-size: 8px;
   letter-spacing: 0.14em;
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 .tile.is-ok .tile-emoji {
   animation: tile-pop 0.5s var(--ease-snap);
@@ -715,6 +721,7 @@
   gap: 12px;
 }
 .card-title {
+  color: var(--text);
   font-size: var(--fs-lg);
   font-weight: 500;
   margin: 0;
@@ -784,7 +791,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--bg);
-  color: var(--yellow);
+  color: var(--yellow-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1001,7 +1008,7 @@
   opacity: 1;
 }
 .cal-add:hover {
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 .cal-cell:hover {
   background: var(--surface-hover);
@@ -1012,6 +1019,7 @@
   margin-bottom: 22px;
 }
 .drawer-sec-title {
+  color: var(--text);
   font-family: var(--f-display);
   font-size: var(--fs-md);
   font-weight: 600;
@@ -1097,7 +1105,7 @@
 }
 .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
   background: var(--yellow-bg);
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 .ant-popover .ant-popover-inner {
   background: var(--surface);

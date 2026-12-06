@@ -27,6 +27,20 @@ body {
   overflow: hidden;
 }
 
+/*
+ * AntD 的 reset 会给 h1–h6 等标签注入默认色（深色算法下为 rgba(0,0,0,.88)），
+ * 与我们的 token 系统冲突。这里统一声明，让标题类元素继承 token 文字色。
+ * 组件类若需要不同颜色，在 components.css 里显式覆盖。
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: inherit;
+}
+
 /* AntD 的 App 包裹层必须占满高度，否则内部 h-full 布局塌陷 */
 .ant-app {
   height: 100%;

@@ -62,6 +62,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1;
+  color: var(--text);
 }
 .side-sub {
   font-family: var(--f-mono);
@@ -222,7 +223,7 @@
 }
 /* 选中 = 黄色 */
 .nav-item.on {
-  color: var(--yellow);
+  color: var(--yellow-ink);
   background: var(--yellow-bg);
 }
 .nav-item.on::before {
@@ -232,7 +233,7 @@
   opacity: 1;
 }
 .nav-item.on .cd {
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 
 .side-foot {
@@ -301,7 +302,7 @@
   background: var(--line-2);
 }
 .topbar-clock {
-  color: var(--yellow);
+  color: var(--yellow-ink);
   font-variant-numeric: tabular-nums;
 }
 /* 主题切换按钮 */
@@ -324,7 +325,7 @@
 }
 .topbar-theme:hover {
   border-color: var(--yellow-line);
-  color: var(--yellow);
+  color: var(--yellow-ink);
   background: var(--yellow-bg);
 }
 .topbar-theme:active {
@@ -353,7 +354,7 @@
 }
 .topbar-burger:hover {
   border-color: var(--yellow-line);
-  color: var(--yellow);
+  color: var(--yellow-ink);
 }
 
 .content {
@@ -416,6 +417,7 @@
   flex-shrink: 0;
 }
 .page-title {
+  color: var(--text);
   font-family: var(--f-display);
   font-size: var(--fs-title);
   font-weight: 600;
