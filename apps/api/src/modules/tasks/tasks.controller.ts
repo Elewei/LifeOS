@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
+import { isRealDay } from "@lifeos/shared";
 import { TASK_PRIORITIES } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
@@ -9,7 +10,7 @@ const CreateTask = z.object({
   notes: z.string().max(2000).optional(),
   priority: z.enum(TASK_PRIORITIES).default("normal"),
   tag: z.string().trim().max(20).optional(),
-  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式应为 YYYY-MM-DD").optional(),
+  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式应为 YYYY-MM-DD").refine(isRealDay, "日期不存在").optional(),
   projectId: z.number().int().positive().nullish(),
 });
 
@@ -18,7 +19,7 @@ const UpdateTask = z.object({
   notes: z.string().max(2000).nullish(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   tag: z.string().trim().max(20).nullish(),
-  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").nullish(),
   projectId: z.number().int().positive().nullish(),
 });
 
@@ -108,7 +109,7 @@ export class TasksController {
 
   /** 逾期任务一键顺延到指定日（默认今天），只动未完成的 */
   @Post("postpone-overdue")
-  async postponeOverdue(@Body(new ZodPipe(z.object({ toDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }))) dto: { toDay?: string }) {
+  async postponeOverdue(@Body(new ZodPipe(z.object({ toDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").optional() }))) dto: { toDay?: string }) {
     const toDay = dto.toDay ?? localDay();
     const res = await this.db.task.updateMany({
       where: { doneAt: null, dueDay: { lt: toDay, not: null } },

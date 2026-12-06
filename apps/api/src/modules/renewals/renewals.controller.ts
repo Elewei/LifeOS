@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post } from "@nestjs/common";
 import { z } from "zod";
+import { isRealDay } from "@lifeos/shared";
+import { localDay } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
 
 const CreateRenewal = z.object({
   name: z.string().trim().min(1, "名称不能为空").max(120),
   category: z.enum(["domain", "cert", "subscription", "contract", "account", "other"]).default("subscription"),
-  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式应为 YYYY-MM-DD"),
+  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式应为 YYYY-MM-DD").refine(isRealDay, "日期不存在"),
   remindDaysBefore: z.number().int().min(1).max(365).default(30),
   cycleDays: z.number().int().min(1).max(3650).optional(), // 周期性：如年付 365
   note: z.string().trim().max(500).optional(),
@@ -15,7 +17,7 @@ const CreateRenewal = z.object({
 const UpdateRenewal = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   category: z.enum(["domain", "cert", "subscription", "contract", "account", "other"]).optional(),
-  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").optional(),
   remindDaysBefore: z.number().int().min(1).max(365).optional(),
   cycleDays: z.number().int().min(1).max(3650).nullish(),
   note: z.string().trim().max(500).nullish(),
@@ -76,8 +78,10 @@ export class RenewalsController {
     if (r.cycleDays) {
       const next = new Date(`${r.dueDay}T00:00:00`);
       next.setDate(next.getDate() + r.cycleDays);
-      await this.db.renewal.update({ where: { id }, data: { dueDay: next.toISOString().slice(0, 10) } });
-      return { ok: true, rolled: true, dueDay: next.toISOString().slice(0, 10) };
+      // 用本地时区取日期：toISOString() 会转成 UTC，本地零点会落到前一天
+      const dueDay = localDay(next);
+      await this.db.renewal.update({ where: { id }, data: { dueDay } });
+      return { ok: true, rolled: true, dueDay };
     }
     await this.db.renewal.delete({ where: { id } });
     return { ok: true, rolled: false };

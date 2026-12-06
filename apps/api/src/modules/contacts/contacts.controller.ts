@@ -1,10 +1,12 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
+import { isRealDay } from "@lifeos/shared";
 import { CONTACT_RELATIONS, INTERACTION_KINDS, dayDiff, daysToBirthday, localDay } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = z.string().regex(DAY_RE).refine(isRealDay, "日期不存在");
 
 const CreateContact = z.object({
   name: z.string().trim().min(1, "姓名不能为空").max(60),
@@ -12,9 +14,9 @@ const CreateContact = z.object({
   phone: z.string().trim().max(40).nullish(),
   email: z.string().trim().max(120).nullish(),
   wechat: z.string().trim().max(60).nullish(),
-  birthday: z.string().regex(DAY_RE, "生日格式应为 YYYY-MM-DD").nullish(),
+  birthday: realDay.nullish(),
   contactFreqDays: z.number().int().min(1).max(3650).nullish(),
-  lastContactDay: z.string().regex(DAY_RE).nullish(),
+  lastContactDay: realDay.nullish(),
   note: z.string().trim().max(1000).nullish(),
   pinned: z.boolean().default(false),
 });
@@ -22,7 +24,7 @@ const CreateContact = z.object({
 const UpdateContact = CreateContact.partial();
 
 const CreateInteraction = z.object({
-  day: z.string().regex(DAY_RE).optional(),
+  day: realDay.optional(),
   kind: z.enum(INTERACTION_KINDS).default("微信"),
   summary: z.string().trim().max(1000).nullish(),
 });

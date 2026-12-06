@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
+import { isRealDay } from "@lifeos/shared";
 import { HABIT_CADENCES, localDay, localMonth, firstDayOfMonth } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
@@ -92,7 +93,7 @@ export class HabitsController {
   @Post(":id/checks")
   async toggleCheck(
     @Param("id", ParseIntPipe) id: number,
-    @Body(new ZodPipe(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }))) body: { day?: string },
+    @Body(new ZodPipe(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").optional() }))) body: { day?: string },
   ) {
     const day = body.day ?? localDay();
     const existing = await this.db.habitCheck.findUnique({

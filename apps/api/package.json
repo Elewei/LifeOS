@@ -9,7 +9,11 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test": "node scripts/test-functional.mjs",
+    "test:perf": "node scripts/test-performance.mjs",
+    "test:stress": "node scripts/test-stress.mjs",
+    "test:reliability": "node scripts/test-reliability.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

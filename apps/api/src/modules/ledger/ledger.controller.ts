@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
+import { isRealDay } from "@lifeos/shared";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, centsToYuan, firstDayOfMonth, localDay, localMonth, shiftMonth, yuanToCents } from "@lifeos/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
@@ -11,7 +12,7 @@ const CreateEntry = z.object({
   amount: z.number().positive().max(10_000_000, "金额过大"), // 元
   category: z.string().trim().min(1).max(20),
   memo: z.string().trim().max(200).optional(),
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").optional(),
   projectId: z.number().int().positive().nullish(),
 });
 
@@ -20,7 +21,7 @@ const UpdateEntry = z.object({
   amount: z.number().positive().max(10_000_000).optional(),
   category: z.string().trim().min(1).max(20).optional(),
   memo: z.string().trim().max(200).nullish(),
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay, "日期不存在").optional(),
   projectId: z.number().int().positive().nullish(),
 });
 

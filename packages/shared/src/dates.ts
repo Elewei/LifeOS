@@ -49,3 +49,17 @@ export function daysToBirthday(birthday: string | null | undefined, today: strin
   if (next < todayMs) next = new Date(ty + 1, m - 1, d).getTime();
   return Math.round((next - todayMs) / 86400_000);
 }
+
+/**
+ * 是否为真实存在的日期。
+ * 只校验格式的正则会放过 2026-13-45、2026-02-30 这类不存在的日期，
+ * 后续按日期计算会得到错误结果。
+ */
+export function isRealDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  // 用本地时区回读，避免 toISOString 的 UTC 偏移
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
