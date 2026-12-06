@@ -24,6 +24,13 @@ export function SideNav({
           <div className="side-name">LIFE·OS</div>
         </div>
         <div className="side-sub">PERSONAL TERMINAL</div>
+        {/* 草：品牌区的一抹绿，两个主题下都保留 */}
+        <div className="side-grass">
+          <span className="side-grass-emoji" role="img" aria-label="草">
+            🌿
+          </span>
+          <span className="side-grass-note">这棵草还在，一直都在。</span>
+        </div>
       </div>
 
       <button type="button" className="side-search" onClick={onSearch}>

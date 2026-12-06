@@ -19,7 +19,7 @@
   height: var(--cut);
   background: linear-gradient(
     225deg,
-    var(--bg) 50%,
+    var(--cut-fill) 50%,
     var(--line-2) 50%,
     var(--line-2) 53%,
     transparent 53%
@@ -435,7 +435,7 @@
   left: -100%;
   width: 60%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 138, 31, 0.16), transparent);
+  background: linear-gradient(90deg, transparent, var(--orange-bg), transparent);
   animation: notice-sweep 3.4s var(--ease) infinite;
   pointer-events: none;
 }
@@ -489,7 +489,8 @@
 }
 .notice-sub {
   font-size: var(--fs-xs);
-  color: rgba(255, 138, 31, 0.75);
+  color: var(--orange);
+  opacity: 0.8;
   margin-top: 1px;
 }
 .notice-right {
@@ -775,7 +776,7 @@
   padding: 4px 14px 4px 4px;
   border-radius: var(--radius-pill);
   background: var(--text);
-  color: var(--bg);
+  color: var(--on-accent);
   font-weight: 500;
 }
 .btn--primary .btn-ic {
@@ -793,7 +794,7 @@
 }
 .btn--primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px -8px rgba(255, 230, 0, 0.5);
+  box-shadow: 0 6px 20px -8px var(--yellow-line);
 }
 .btn--primary:hover:not(:disabled) .btn-ic {
   transform: rotate(90deg);
@@ -826,7 +827,7 @@
   border: 1px solid var(--red-line);
 }
 .btn--danger:hover:not(:disabled) {
-  background: rgba(255, 77, 77, 0.2);
+  background: var(--red-bg);
 }
 /* 图标按钮：直角细框 */
 .btn--icon {
@@ -917,7 +918,7 @@
   background: var(--surface-hover);
 }
 .seg-ctl button.on {
-  color: var(--bg);
+  color: var(--on-accent);
   background: var(--yellow);
   font-weight: 500;
 }
@@ -1087,7 +1088,7 @@
   background: var(--surface);
   border: 1px solid var(--line-2);
   border-radius: 0;
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 32px -12px var(--shadow-strong);
 }
 .ant-select-item,
 .ant-dropdown-menu-item {

@@ -64,6 +64,22 @@
   --green-bg: rgba(70, 217, 138, 0.12);
   --green-line: rgba(70, 217, 138, 0.45);
 
+  /* ───────── 主题相关：纹理与滚动条（深色默认值） ───────── */
+  /* 底层网格与等高线：浅色下改用深色线条 */
+  --fx-grid: rgba(255, 255, 255, 0.028);
+  --fx-contour: rgba(255, 255, 255, 0.028);
+  --fx-scan: rgba(255, 230, 0, 0.07);
+  --fx-glow: rgba(255, 230, 0, 0.055);
+  --ghost-stroke: rgba(255, 255, 255, 0.05);
+  --scroll-thumb: rgba(255, 255, 255, 0.14);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.26);
+  /* 面板切角的"缺口"色：需与页面底色一致 */
+  --cut-fill: var(--bg);
+  /* 主按钮文字色（压在黄色/白色上的文字） */
+  --on-accent: #16181a;
+  /* 浮层阴影：深色下用纯黑，浅色下用淡墨 */
+  --shadow-strong: rgba(0, 0, 0, 0.6);
+
   /* ───────── 几何 ───────── */
   --cut: 12px; /* 面板 / KPI 切角 */
   --cut-sm: 6px;
@@ -129,4 +145,70 @@
   --bp-sm: 768px;
   --bp-md: 1024px;
   --bp-lg: 1440px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   明亮主题：水泥白材质
+   切换方式：<html data-theme="light">（见 hooks/useTheme.ts）
+
+   关键约束：柠檬黄 #FFE600 在白底上对比度仅 1.4:1，几乎不可见。
+   所以浅底不是简单反色——黄色降级为"点缀"，主结构交给墨色。
+   ═══════════════════════════════════════════════════════════ */
+html[data-theme="light"] {
+  /* 材质：水泥白，不用纯白 */
+  --bg: #eeede9;
+  --bg-2: #f4f3ef;
+  --surface: #fbfaf7;
+  --surface-2: #f0efea;
+  --surface-3: #e4e2dc;
+  --surface-hover: rgba(22, 24, 26, 0.035);
+
+  /* 细线：改用深色 */
+  --line: rgba(22, 24, 26, 0.09);
+  --line-2: rgba(22, 24, 26, 0.17);
+  --line-3: rgba(22, 24, 26, 0.34);
+
+  /* 文字：墨色四级 */
+  --text: #16181a;
+  --text-2: rgba(22, 24, 26, 0.7);
+  --text-3: rgba(22, 24, 26, 0.48);
+  --text-4: rgba(22, 24, 26, 0.28);
+
+  /* 语义色：黄色压暗一档保证可读，底色改深色淡染 */
+  --yellow: #d9a400;
+  --yellow-2: #b88a00;
+  --yellow-bg: rgba(255, 230, 0, 0.2);
+  --yellow-line: rgba(217, 164, 0, 0.55);
+
+  --orange: #c75a00;
+  --orange-bg: rgba(255, 138, 31, 0.14);
+  --orange-line: rgba(199, 90, 0, 0.5);
+
+  --lime: #5f7d00;
+  --lime-bg: rgba(200, 255, 61, 0.26);
+  --lime-line: rgba(95, 125, 0, 0.45);
+
+  --blue: #0a6fc2;
+  --blue-bg: rgba(74, 168, 255, 0.16);
+  --blue-line: rgba(10, 111, 194, 0.45);
+
+  --red: #c41f1f;
+  --red-bg: rgba(255, 77, 77, 0.13);
+  --red-line: rgba(196, 31, 31, 0.45);
+
+  --green: #0d7a45;
+  --green-bg: rgba(70, 217, 138, 0.18);
+  --green-line: rgba(13, 122, 69, 0.45);
+
+  /* 纹理与滚动条 */
+  --fx-grid: rgba(22, 24, 26, 0.035);
+  --fx-contour: rgba(22, 24, 26, 0.035);
+  --fx-scan: rgba(217, 164, 0, 0.06);
+  --fx-glow: rgba(255, 230, 0, 0.1);
+  --ghost-stroke: rgba(22, 24, 26, 0.06);
+  --scroll-thumb: rgba(22, 24, 26, 0.18);
+  --scroll-thumb-hover: rgba(22, 24, 26, 0.32);
+
+  --on-accent: #16181a;
+  --shadow-strong: rgba(22, 24, 26, 0.22);
 }

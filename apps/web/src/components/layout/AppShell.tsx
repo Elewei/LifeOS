@@ -6,6 +6,7 @@ import { TopBar } from "./TopBar";
 import { ROUTE_TITLES } from "./nav-config";
 import { CommandPalette } from "../CommandPalette";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
+import { useTheme } from "../../hooks/useTheme";
 
 /**
  * 应用外壳：侧栏 + 顶栏 + 内容区 + 状态条
@@ -20,6 +21,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const bp = useBreakpoint();
+  const { mode, toggle } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
@@ -93,7 +95,7 @@ export function AppShell() {
         )}
 
         <div className="main">
-          <TopBar title={title} onMenu={() => setNavOpen(true)} />
+          <TopBar title={title} onMenu={() => setNavOpen(true)} theme={mode} onToggleTheme={toggle} />
 
           <main className="content" id="content">
             {/* key 随路由变化：切换页面时重播入场动效 */}

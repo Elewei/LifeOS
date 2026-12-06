@@ -71,6 +71,26 @@
   margin-top: 9px;
 }
 
+/* 草：品牌区的固定元素，两个主题下都保留 */
+.side-grass {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.side-grass-emoji {
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.side-grass-note {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
 /* 检索入口 */
 .side-search {
   margin: 12px 12px 2px;
@@ -191,7 +211,7 @@
 }
 .nav-item:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-hover);
   transform: translateX(3px);
 }
 .nav-item:hover::before {
@@ -284,6 +304,37 @@
   color: var(--yellow);
   font-variant-numeric: tabular-nums;
 }
+/* 主题切换按钮 */
+.topbar-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--f-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+.topbar-theme:hover {
+  border-color: var(--yellow-line);
+  color: var(--yellow);
+  background: var(--yellow-bg);
+}
+.topbar-theme:active {
+  transform: scale(0.96);
+}
+.topbar-theme-ic {
+  font-size: 11px;
+  line-height: 1;
+}
+
 /* 移动端汉堡按钮 */
 .topbar-burger {
   display: none;
@@ -419,11 +470,12 @@
   gap: 12px;
   margin-top: 14px;
 }
+/* 1px 间隙靠背景色透出，浅色下 --line 太淡，改用 --line-2 保证分隔可见 */
 .card-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
-  background: var(--line);
+  background: var(--line-2);
 }
 
 /* 筛选条 */
@@ -515,6 +567,12 @@
   }
   .topbar-meta .hide-xs {
     display: none;
+  }
+  .topbar-theme-txt {
+    display: none;
+  }
+  .topbar-theme {
+    padding: 4px 7px;
   }
   .content {
     padding: 14px 14px 20px;

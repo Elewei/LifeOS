@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 import { MenuOutlined } from "@ant-design/icons";
+import type { ThemeMode } from "../../hooks/useTheme";
 
 /**
- * 顶栏：面包屑 + 元信息 + 实时时钟
+ * 顶栏：面包屑 + 元信息 + 主题切换 + 实时时钟
  * 窄屏显示汉堡按钮（<1024），元信息按断点逐级隐藏。
  */
 export function TopBar({
   title,
   onMenu,
+  theme,
+  onToggleTheme,
 }: {
   title: string;
   onMenu: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }) {
   const [now, setNow] = useState(() => new Date());
 
@@ -65,6 +70,19 @@ export function TopBar({
           <span className="k">TIME</span>
           <span className="v topbar-clock">{clock}</span>
         </span>
+        <i className="vsep" />
+        <button
+          type="button"
+          className="topbar-theme"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "切换到明亮模式" : "切换到深色模式"}
+          title={theme === "dark" ? "切换到明亮模式" : "切换到深色模式"}
+        >
+          <span className="topbar-theme-ic" aria-hidden="true">
+            {theme === "dark" ? "☀" : "☾"}
+          </span>
+          <span className="topbar-theme-txt">{theme === "dark" ? "明亮" : "深色"}</span>
+        </button>
       </div>
     </header>
   );
