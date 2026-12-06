@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Spin, Tag, Typography } from "antd";
-import { DeleteOutlined, EditOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
+import { App, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select } from "antd";
+import { DeleteOutlined, EditOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { LEDGER_CATEGORY_EMOJI, localMonth, shiftMonth } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { prettyDay, yuan } from "../lib/format";
 import type { LedgerEntry, LedgerSummary, Project } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, CatList, Chip, EmptyState, Fields, Field, Loading, Panel, Row } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface EntryFormValues {
   kind: "expense" | "income";
@@ -18,26 +20,38 @@ interface EntryFormValues {
   projectId?: number | null;
 }
 
-/** 手绘 6 个月趋势：收入/支出双柱 */
+/** 近 6 个月趋势：收入 / 支出双柱（量值图表用蓝，支出用中性灰） */
 function TrendBars({ trend }: { trend: LedgerSummary["trend"] }) {
   const max = Math.max(1, ...trend.map((t) => Math.max(t.incomeYuan, t.expenseYuan)));
   return (
-    <div className="flex items-end justify-between gap-2 px-1">
+    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, padding: "4px 2px" }}>
       {trend.map((t) => (
-        <div key={t.month} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-          <div className="flex h-28 w-full items-end justify-center gap-1">
+        <div key={t.month} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", height: 96, width: "100%", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
             <div
               title={`收入 ${yuan(t.incomeYuan)}`}
-              className="w-2.5 rounded-t-[4px] transition-all"
-              style={{ height: `${(t.incomeYuan / max) * 100}%`, minHeight: 3, background: "#10b981" }}
+              style={{
+                width: 9,
+                minHeight: 2,
+                height: `${(t.incomeYuan / max) * 100}%`,
+                background: "var(--blue)",
+                transition: "height var(--t-slow) var(--ease)",
+              }}
             />
             <div
               title={`支出 ${yuan(t.expenseYuan)}`}
-              className="w-2.5 rounded-t-[4px] transition-all"
-              style={{ height: `${(t.expenseYuan / max) * 100}%`, minHeight: 3, background: "#f59e0b" }}
+              style={{
+                width: 9,
+                minHeight: 2,
+                height: `${(t.expenseYuan / max) * 100}%`,
+                background: "var(--text-3)",
+                transition: "height var(--t-slow) var(--ease)",
+              }}
             />
           </div>
-          <span className="text-[11px] text-neutral-500">{t.month.slice(5)}月</span>
+          <span className="mono" style={{ fontSize: "var(--fs-micro)", color: "var(--text-3)" }}>
+            {t.month.slice(5)}月
+          </span>
         </div>
       ))}
     </div>
@@ -52,6 +66,7 @@ export function LedgerPage() {
   const [editing, setEditing] = useState<LedgerEntry | null>(null);
   const [projectFilter, setProjectFilter] = useState<string | undefined>();
   const [form] = Form.useForm<EntryFormValues>();
+  const list = useStagger<HTMLDivElement>();
 
   const entries = useQuery({
     queryKey: ["ledger", month, projectFilter],
@@ -144,197 +159,152 @@ export function LedgerPage() {
     });
   };
 
-  const stepMonth = (delta: number) => setMonth((m) => shiftMonth(m, delta));
+  const rows = entries.data ?? [];
+  const s = summary.data;
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="LEDGER"
         title="记账"
-        description="看清钱去哪儿了，预算才有依据"
-        extra={
+        desc="看清钱去哪儿了，预算才有依据"
+        actions={
           <>
-            <div className="card-modern flex items-center">
-              <Button type="text" size="small" icon={<LeftOutlined />} onClick={() => stepMonth(-1)} aria-label="上一月" />
-              <Typography.Text strong className="px-2 text-[13px]">
+            <div className="seg-ctl" style={{ alignItems: "center" }}>
+              <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="上一月">
+                <LeftOutlined style={{ fontSize: 11 }} />
+              </button>
+              <span className="mono" style={{ padding: "6px 10px", fontSize: "var(--fs-base)", color: "var(--text)" }}>
                 {month.replace("-", " / ")}
-              </Typography.Text>
-              <Button
-                type="text"
-                size="small"
-                icon={<RightOutlined />}
-                onClick={() => stepMonth(1)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMonth((m) => shiftMonth(m, 1))}
                 disabled={month >= localMonth()}
                 aria-label="下一月"
-              />
+                style={{ opacity: month >= localMonth() ? 0.4 : 1 }}
+              >
+                <RightOutlined style={{ fontSize: 11 }} />
+              </button>
             </div>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              记一笔
-            </Button>
+            <Button variant="primary" onClick={openCreate}>记一笔</Button>
           </>
         }
       />
 
       {summary.isLoading || entries.isLoading ? (
-        <div className="py-16 text-center">
-          <Spin />
-        </div>
+        <Loading label="LOADING LEDGER" />
       ) : (
         <>
-          {/* 三张汇总卡 */}
-          <div className="mt-4 grid grid-cols-3 gap-4">
-            <section className="card-modern p-5">
-              <div className="text-xs text-neutral-500">本月收入</div>
-              <div className="tabular-nums mt-1.5 text-2xl font-semibold" style={{ color: "#10b981" }}>
-                {yuan(summary.data?.incomeYuan ?? 0)}
-              </div>
-            </section>
-            <section className="card-modern p-5">
-              <div className="text-xs text-neutral-500">本月支出</div>
-              <div className="tabular-nums mt-1.5 text-2xl font-semibold" style={{ color: "#f59e0b" }}>
-                {yuan(summary.data?.expenseYuan ?? 0)}
-              </div>
-            </section>
-            <section className="card-modern p-5">
-              <div className="text-xs text-neutral-500">结余</div>
-              <div
-                className="tabular-nums mt-1.5 text-2xl font-semibold"
-                style={{ color: (summary.data?.balanceYuan ?? 0) >= 0 ? "inherit" : "#ef4444" }}
-              >
-                {yuan(summary.data?.balanceYuan ?? 0)}
-              </div>
-            </section>
+          <div style={{ marginTop: 18 }}>
+            <Panel no="01" title="本月概览" count={month}>
+              <Fields>
+                <Field label="收入" value={`¥${yuan(s?.incomeYuan ?? 0)}`} />
+                <Field label="支出" value={`¥${yuan(s?.expenseYuan ?? 0)}`} />
+                <Field
+                  label="结余"
+                  value={`¥${yuan(s?.balanceYuan ?? 0)}`}
+                  tone={(s?.balanceYuan ?? 0) >= 0 ? "green" : "orange"}
+                />
+              </Fields>
+            </Panel>
           </div>
 
-          {/* 分类占比 + 趋势 */}
-          <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-            <section className="card-modern p-5">
-              <header className="mb-4">
-                <Typography.Text strong className="text-[15px]">
-                  支出分类
-                </Typography.Text>
-              </header>
-              {(summary.data?.byCategory ?? []).length === 0 ? (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="本月还没有支出记录" />
+          <div className="cols" style={{ gridTemplateColumns: "1fr 1fr" }}>
+            <Panel no="02" title="支出分类" count={`${(s?.byCategory ?? []).length} 类`}>
+              {(s?.byCategory ?? []).length === 0 ? (
+                <EmptyState code="NO EXPENSE">本月还没有支出记录</EmptyState>
               ) : (
-                <ul className="flex flex-col gap-3">
-                  {(summary.data?.byCategory ?? []).slice(0, 8).map((c) => (
-                    <li key={c.category}>
-                      <div className="mb-1 flex items-center justify-between text-[13px]">
-                        <span className="font-medium">
-                          {LEDGER_CATEGORY_EMOJI[c.category] ?? "📦"} {c.category}
-                        </span>
-                        <span className="tabular-nums text-neutral-500">
-                          {yuan(c.yuan)} · {(c.share * 100).toFixed(0)}%
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${Math.max(2, c.share * 100)}%`, background: "linear-gradient(90deg,#34d399,#059669)" }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <CatList
+                  items={(s?.byCategory ?? []).slice(0, 8).map((c) => ({
+                    name: c.category,
+                    amount: `¥${yuan(c.yuan)}`,
+                    percent: c.share * 100,
+                  }))}
+                />
               )}
-            </section>
+            </Panel>
 
-            <section className="card-modern p-5">
-              <header className="mb-2 flex items-center justify-between">
-                <Typography.Text strong className="text-[15px]">
-                  近 6 个月趋势
-                </Typography.Text>
-                <span className="flex items-center gap-3 text-xs text-neutral-500">
-                  <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#10b981" }} />
+            <Panel no="03" title="近 6 个月趋势">
+              <div className="panel-body-pad">
+                <div style={{ display: "flex", gap: 16, marginBottom: 10, fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <i style={{ width: 9, height: 9, background: "var(--blue)", display: "inline-block" }} />
                     收入
                   </span>
-                  <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#f59e0b" }} />
+                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <i style={{ width: 9, height: 9, background: "var(--text-3)", display: "inline-block" }} />
                     支出
                   </span>
-                </span>
-              </header>
-              <TrendBars trend={summary.data?.trend ?? []} />
-            </section>
+                </div>
+                <TrendBars trend={s?.trend ?? []} />
+              </div>
+            </Panel>
           </div>
 
-          {/* 流水列表 */}
-          <section className="card-modern mt-4 overflow-hidden px-2 py-1">
-            <header className="flex flex-wrap items-center justify-between gap-3 px-3 pb-1 pt-3">
-              <Typography.Text strong className="text-[15px]">
-                流水明细（{(entries.data ?? []).length} 笔）
-              </Typography.Text>
-              <Select
-                allowClear
-                placeholder="按项目筛选"
-                style={{ minWidth: 160 }}
-                value={projectFilter}
-                onChange={setProjectFilter}
-                options={[
-                  { label: "未挂项目", value: "none" },
-                  ...(projects.data ?? []).map((p) => ({ label: p.name, value: String(p.id) })),
-                ]}
-              />
-            </header>
-            {(entries.data ?? []).length === 0 ? (
-              <Empty className="py-10" image={Empty.PRESENTED_IMAGE_SIMPLE} description="本月还没有记录" />
+          <div className="filter-bar">
+            <Select
+              allowClear
+              placeholder="按项目筛选"
+              style={{ minWidth: 160 }}
+              value={projectFilter}
+              onChange={setProjectFilter}
+              options={[
+                { label: "未挂项目", value: "none" },
+                ...(projects.data ?? []).map((p) => ({ label: p.name, value: String(p.id) })),
+              ]}
+            />
+            <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+              {rows.length} 笔
+            </span>
+          </div>
+
+          <Panel no="04" title="流水明细" count={`${rows.length} 笔`}>
+            {rows.length === 0 ? (
+              <EmptyState code="NO ENTRIES">本月还没有记录</EmptyState>
             ) : (
-              <ul className="divide-y divide-black/5 pb-2 dark:divide-white/5">
-                {(entries.data ?? []).map((e) => (
-                  <li key={e.id} className="group flex items-center gap-3 px-3 py-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg text-base" style={{ background: e.kind === "income" ? "#10b9811a" : "#f59e0b1a" }}>
-                      {LEDGER_CATEGORY_EMOJI[e.category] ?? (e.kind === "income" ? "💰" : "📦")}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[14px]">
-                        {e.category}
-                        {e.project && <Tag color="cyan" className="!ml-2 !mr-0">{e.project.name}</Tag>}
-                        {e.memo && <span className="ml-2 text-xs text-neutral-500">{e.memo}</span>}
-                      </div>
-                      <div className="text-xs text-neutral-400">{prettyDay(e.spentOn)}</div>
-                    </div>
-                    <Typography.Text
-                      strong
-                      className="tabular-nums !text-[15px]"
-                      style={{ color: e.kind === "income" ? "#10b981" : "inherit" }}
-                    >
-                      {e.kind === "income" ? "+" : "-"}
-                      {yuan(e.cents / 100, false)}
-                    </Typography.Text>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<EditOutlined />}
-                      className="opacity-0 transition group-hover:opacity-100"
-                      onClick={() => openEdit(e)}
-                      aria-label="编辑"
-                    />
-                    <Popconfirm
-                      title="删除这笔记录？"
-                      okText="删除"
-                      cancelText="取消"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => removeEntry.mutate(e.id)}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        className="opacity-0 transition group-hover:opacity-100"
-                        aria-label="删除"
-                      />
-                    </Popconfirm>
-                  </li>
+              <div ref={list.ref} className={list.className}>
+                {rows.map((e) => (
+                  <Row
+                    key={e.id}
+                    title={
+                      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span>{LEDGER_CATEGORY_EMOJI[e.category] ?? "📦"}</span>
+                        <span>{e.category}</span>
+                        {e.project && <Chip tone="blue">{e.project.name}</Chip>}
+                        {e.memo && <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>{e.memo}</span>}
+                      </span>
+                    }
+                    sub={prettyDay(e.spentOn)}
+                    right={
+                      <span className="row-fields">
+                        <span
+                          className="mono"
+                          style={{ fontSize: "var(--fs-lg)", color: e.kind === "income" ? "var(--green)" : "var(--text)" }}
+                        >
+                          {e.kind === "income" ? "+" : "-"}
+                          {yuan(e.cents / 100, false)}
+                        </span>
+                        <Button variant="icon" ariaLabel="编辑" onClick={() => openEdit(e)} icon={<EditOutlined />} />
+                        <Popconfirm
+                          title="删除这笔记录？"
+                          okText="删除"
+                          cancelText="取消"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() => removeEntry.mutate(e.id)}
+                        >
+                          <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                      </span>
+                    }
+                  />
                 ))}
-              </ul>
+              </div>
             )}
-          </section>
+          </Panel>
         </>
       )}
 
-      {/* 记一笔 / 编辑弹窗 */}
       <Modal
         title={editing ? "编辑这笔记录" : "记一笔"}
         open={creating || Boolean(editing)}
@@ -343,12 +313,12 @@ export function LedgerPage() {
           setEditing(null);
         }}
         onOk={() => void submitForm()}
-        okText={editing ? "保存" : "保存"}
+        okText="保存"
         cancelText="取消"
         destroyOnHidden
         confirmLoading={createEntry.isPending || updateEntry.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <Form.Item name="kind" label="类型" initialValue="expense">
             <Segmented
               block

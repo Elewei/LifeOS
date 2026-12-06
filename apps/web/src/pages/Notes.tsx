@@ -1,30 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  Empty,
-  Input,
-  Popconfirm,
-  Segmented,
-  Skeleton,
-  Space,
-  Tag,
-  Typography,
-} from "antd";
-import {
-  ArrowRightOutlined,
-  DeleteOutlined,
-  InboxOutlined,
-  PlusOutlined,
-  PushpinFilled,
-  PushpinOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
+import { App, Input, Popconfirm } from "antd";
+import { ArrowRightOutlined, DeleteOutlined, PushpinFilled, PushpinOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import type { Note } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Chip, EmptyState, Loading, Panel } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 type View = "inbox" | "archive" | "all";
 
@@ -36,14 +19,9 @@ export function NotesPage() {
   const [debouncedQ, setDebouncedQ] = useState("");
   const [tag, setTag] = useState<string | undefined>();
   const [activeId, setActiveId] = useState<number | null>(null);
-
-  // 草稿态：标题 / 标签 / 正文
-  const [draft, setDraft] = useState<{ title: string; tags: string; body: string }>({
-    title: "",
-    tags: "",
-    body: "",
-  });
+  const [draft, setDraft] = useState<{ title: string; tags: string; body: string }>({ title: "", tags: "", body: "" });
   const [creating, setCreating] = useState(false);
+  const list = useStagger<HTMLDivElement>();
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 250);
@@ -65,11 +43,11 @@ export function NotesPage() {
     void qc.invalidateQueries({ queryKey: ["notes"] });
     void qc.invalidateQueries({ queryKey: ["note-tags"] });
     void qc.invalidateQueries({ queryKey: ["overview"] });
+    void qc.invalidateQueries({ queryKey: ["search"] });
   };
 
-  const active = useMemo(() => (notes.data ?? []).find((n) => n.id === activeId) ?? null, [notes.data, activeId]);
+  const active = (notes.data ?? []).find((n) => n.id === activeId) ?? null;
 
-  // 选中项变化时把内容灌进草稿
   useEffect(() => {
     if (active) {
       setDraft({ title: active.title, tags: active.tags ?? "", body: active.body });
@@ -136,176 +114,199 @@ export function NotesPage() {
     active != null &&
     (draft.title !== active.title || draft.tags !== (active.tags ?? "") || draft.body !== active.body);
 
+  const rows = notes.data ?? [];
+
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="KNOWLEDGE"
         title="知识库"
-        description="随手记进收件箱，理清了再沉淀归档"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={startNew}>
-            新建笔记
-          </Button>
-        }
+        desc="随手记进收件箱，理清了再沉淀归档"
+        actions={<Button variant="primary" onClick={startNew}>新建笔记</Button>}
       />
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Segmented
-          value={view}
-          onChange={(v) => {
-            setView(v as View);
-            setActiveId(null);
-          }}
-          options={[
-            { label: "收件箱", value: "inbox" },
-            { label: "已沉淀", value: "archive" },
-            { label: "全部", value: "all" },
-          ]}
-        />
+      <div className="filter-bar">
+        <div className="seg-ctl">
+          <button type="button" className={view === "inbox" ? "on" : undefined} onClick={() => { setView("inbox"); setActiveId(null); }}>
+            收件箱
+          </button>
+          <button type="button" className={view === "archive" ? "on" : undefined} onClick={() => { setView("archive"); setActiveId(null); }}>
+            已沉淀
+          </button>
+          <button type="button" className={view === "all" ? "on" : undefined} onClick={() => { setView("all"); setActiveId(null); }}>
+            全部
+          </button>
+        </div>
         <Input
           allowClear
-          prefix={<SearchOutlined className="text-neutral-400" />}
+          prefix={<SearchOutlined style={{ color: "var(--text-4)" }} />}
           placeholder="搜标题与正文"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           style={{ width: 220 }}
         />
-        <Space size={4} wrap>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           {(tags.data ?? []).slice(0, 8).map((t) => (
-            <Tag.CheckableTag key={t} checked={tag === t} onChange={(c) => setTag(c ? t : undefined)}>
-              {t}
-            </Tag.CheckableTag>
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTag(tag === t ? undefined : t)}
+              className="chip"
+              style={{
+                cursor: "pointer",
+                background: tag === t ? "var(--yellow-bg)" : "transparent",
+                borderColor: tag === t ? "var(--yellow-line)" : "var(--line-2)",
+                color: tag === t ? "var(--yellow)" : "var(--text-2)",
+              }}
+            >
+              #{t}
+            </button>
           ))}
-        </Space>
+        </div>
+        <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+          {rows.length} 篇
+        </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr]">
+      <div className="cols" style={{ gridTemplateColumns: "minmax(0, 340px) minmax(0, 1fr)" }}>
         {/* 左：列表 */}
-        <div className="card-modern max-h-[calc(100vh-230px)] overflow-auto p-2">
+        <Panel no="01" title="笔记" count={`${rows.length} 篇`}>
           {notes.isLoading ? (
-            <div className="p-3"><Skeleton active paragraph={{ rows: 5 }} /></div>
-          ) : (notes.data ?? []).length === 0 ? (
-            <Empty
-              className="py-12"
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={view === "inbox" ? "收件箱是空的" : "这里还没有笔记"}
-            />
+            <Loading label="LOADING" />
+          ) : rows.length === 0 ? (
+            <EmptyState code={view === "inbox" ? "INBOX ZERO" : "EMPTY"}>
+              {view === "inbox" ? "收件箱是空的" : "这里还没有笔记"}
+            </EmptyState>
           ) : (
-            <ul className="divide-y divide-black/5 dark:divide-white/5">
-              {(notes.data ?? []).map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(n.id)}
-                    className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
-                      n.id === activeId ? "bg-emerald-600/[0.08]" : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {n.pinned && <PushpinFilled className="text-[11px] text-amber-500" />}
-                      <span className="truncate text-[13px] font-medium">{n.title}</span>
-                    </div>
-                    <div className="mt-0.5 line-clamp-1 text-xs text-neutral-500">
-                      {n.body.replace(/[#>*`\-\s]+/g, " ").trim() || "（空白）"}
-                    </div>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-neutral-400">
-                      <span>{dayjs(n.updatedAt).format("MM-DD HH:mm")}</span>
-                      {n.tags && <span className="truncate">#{n.tags.split(",").join(" #")}</span>}
-                    </div>
-                  </button>
-                </li>
+            <div ref={list.ref} className={list.className} style={{ maxHeight: "calc(100vh - 260px)", overflowY: "auto" }}>
+              {rows.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => setActiveId(n.id)}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "10px 14px",
+                    border: 0,
+                    borderBottom: "1px solid var(--line)",
+                    borderLeft: n.id === activeId ? "var(--strong) solid var(--yellow)" : "var(--strong) solid transparent",
+                    background: n.id === activeId ? "var(--yellow-bg)" : "transparent",
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    color: "inherit",
+                    transition: "background var(--t-fast) var(--ease)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {n.pinned && <PushpinFilled style={{ fontSize: 10, color: "var(--yellow)" }} />}
+                    <span className="row-title" style={{ fontWeight: 500 }}>
+                      {n.title}
+                    </span>
+                  </div>
+                  <div className="row-sub">{n.body.replace(/[#>*`\-\s]+/g, " ").trim() || "（空白）"}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, fontSize: "var(--fs-micro)", color: "var(--text-4)" }}>
+                    <span className="mono">{dayjs(n.updatedAt).format("MM-DD HH:mm")}</span>
+                    {n.tags && <span>#{n.tags.split(",").join(" #")}</span>}
+                  </div>
+                </button>
               ))}
-            </ul>
+            </div>
           )}
-        </div>
+        </Panel>
 
         {/* 右：编辑器 */}
-        <div className="card-modern flex min-h-[420px] flex-col p-5">
-          {!active && !creating ? (
-            <div className="flex flex-1 items-center justify-center">
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  <span className="text-neutral-500">
-                    <InboxOutlined className="mr-1" />
-                    从左侧选一篇，或新建一篇
-                  </span>
-                }
-              />
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-2">
-                <Input
-                  variant="borderless"
-                  placeholder="标题"
-                  value={draft.title}
-                  onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-                  className="!px-0 !text-lg !font-semibold"
-                  maxLength={200}
+        <section className="panel" style={{ display: "flex", flexDirection: "column", minHeight: 420 }}>
+          <div className="panel-head">
+            <span className="panel-no">02</span>
+            <h2 className="panel-title">{creating ? "新建笔记" : active ? "编辑" : "编辑器"}</h2>
+            {active && <span className="panel-count">{dayjs(active.updatedAt).format("YYYY-MM-DD HH:mm")}</span>}
+            {active && (
+              <div style={{ display: "flex", gap: 4 }}>
+                <Button
+                  variant="icon"
+                  ariaLabel={active.pinned ? "取消置顶" : "置顶"}
+                  onClick={() => pin.mutate(active)}
+                  icon={active.pinned ? <PushpinFilled style={{ color: "var(--yellow)" }} /> : <PushpinOutlined />}
                 />
-                <Space size={4}>
-                  {active && (
-                    <>
-                      <Button
-                        size="small"
-                        icon={active.pinned ? <PushpinFilled /> : <PushpinOutlined />}
-                        onClick={() => pin.mutate(active)}
-                      >
-                        {active.pinned ? "取消置顶" : "置顶"}
-                      </Button>
-                      <Button
-                        size="small"
-                        icon={<ArrowRightOutlined />}
-                        onClick={() => settle.mutate(active.id)}
-                      >
-                        {active.inbox ? "沉淀归档" : "收回件箱"}
-                      </Button>
-                      <Popconfirm title="删除这篇笔记？" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate(active.id)}>
-                        <Button size="small" danger icon={<DeleteOutlined />} />
-                      </Popconfirm>
-                    </>
-                  )}
-                </Space>
+                <Button
+                  variant="ghost"
+                  onClick={() => settle.mutate(active.id)}
+                  icon={<ArrowRightOutlined style={{ fontSize: 11 }} />}
+                >
+                  {active.inbox ? "沉淀归档" : "收回件箱"}
+                </Button>
+                <Popconfirm
+                  title="删除这篇笔记？"
+                  okText="删除"
+                  cancelText="取消"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => remove.mutate(active.id)}
+                >
+                  <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                </Popconfirm>
               </div>
+            )}
+          </div>
 
-              <Input
-                variant="borderless"
+          {!active && !creating ? (
+            <EmptyState code="SELECT OR CREATE">从左侧选一篇，或新建一篇</EmptyState>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "14px 16px" }}>
+              <input
+                className="input input--borderless"
+                placeholder="标题"
+                value={draft.title}
+                onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
+                style={{ fontSize: "var(--fs-xl)", fontWeight: 500 }}
+                maxLength={200}
+              />
+              <input
+                className="input input--borderless"
                 placeholder="标签，逗号分隔（如：读书,灵感）"
                 value={draft.tags}
                 onChange={(e) => setDraft((d) => ({ ...d, tags: e.target.value }))}
-                className="!px-0 !text-xs"
+                style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)", marginTop: 4 }}
                 maxLength={200}
               />
-
-              <Input.TextArea
-                className="!mt-2 flex-1 !border-0 !shadow-none"
-                autoSize={{ minRows: 14 }}
+              <textarea
+                className="textarea input--borderless"
                 placeholder="写点什么…支持 Markdown 纯文本"
                 value={draft.body}
                 onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
+                style={{ flex: 1, minHeight: 280, marginTop: 10, lineHeight: 1.7 }}
                 maxLength={50000}
               />
-
-              <footer className="mt-2 flex items-center justify-between border-t border-black/5 pt-3 dark:border-white/5">
-                <Typography.Text type="secondary" className="text-xs">
-                  {active ? `最后修改 ${dayjs(active.updatedAt).format("YYYY-MM-DD HH:mm")}` : "新笔记会先进收件箱"}
-                </Typography.Text>
-                <Space>
-                  {active && active.inbox && <Tag className="!m-0">收件箱</Tag>}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginTop: 12,
+                  paddingTop: 12,
+                  borderTop: "1px solid var(--line)",
+                }}
+              >
+                <span className="mono" style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+                  {draft.body.length} / 50000
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {active && active.inbox && <Chip tone="yellow">收件箱</Chip>}
                   {creating ? (
-                    <Button type="primary" loading={create.isPending} onClick={() => create.mutate()}>
+                    <Button variant="primary" onClick={() => create.mutate()} disabled={create.isPending}>
                       存入收件箱
                     </Button>
                   ) : (
-                    <Button type="primary" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
+                    <Button variant="primary" onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
                       保存
                     </Button>
                   )}
-                </Space>
-              </footer>
-            </>
+                </div>
+              </div>
+            </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

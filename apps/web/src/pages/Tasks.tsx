@@ -1,31 +1,16 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  AutoComplete,
-  Button,
-  Checkbox,
-  DatePicker,
-  Empty,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Segmented,
-  Select,
-  Spin,
-  Tag,
-  Typography,
-} from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
-import { TASK_PRIORITIES, TASK_PRIORITY_LABEL, TASK_TAG_SUGGESTIONS } from "@lifeos/shared";
+import { App, AutoComplete, DatePicker, Form, Input, Modal, Popconfirm, Select } from "antd";
+import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { TASK_PRIORITIES, TASK_PRIORITY_LABEL } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { todayStr } from "../lib/format";
 import type { Project, Task } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Check, Chip, EmptyState, Loading, Panel, Priority, Row, Segmented } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
-/** 新建/编辑共用表单字段（表单里日期是 Dayjs） */
 interface TaskFormValues {
   title: string;
   notes?: string;
@@ -35,7 +20,6 @@ interface TaskFormValues {
   projectId?: number | null;
 }
 
-/** 提交给 API 的 DTO（日期是字符串；priority 由后端默认 normal） */
 interface TaskDto {
   title: string;
   notes?: string;
@@ -45,16 +29,12 @@ interface TaskDto {
   projectId?: number | null;
 }
 
-const PRIORITY_COLOR: Record<"low" | "normal" | "high", string> = {
-  low: "default",
-  normal: "blue",
-  high: "volcano",
-};
+type View = "open" | "done" | "all";
 
 export function TasksPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const [view, setView] = useState<string>("open");
+  const [view, setView] = useState<View>("open");
   const [tagFilter, setTagFilter] = useState<string | undefined>();
   const [projectFilter, setProjectFilter] = useState<string | undefined>();
   const [quickTitle, setQuickTitle] = useState("");
@@ -73,6 +53,7 @@ export function TasksPage() {
   });
   const tags = useQuery({ queryKey: ["task-tags"], queryFn: () => api.get<string[]>("/tasks/tags") });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
+  const list = useStagger<HTMLDivElement>();
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -148,49 +129,46 @@ export function TasksPage() {
     else createTask.mutate(body);
   };
 
-  const tagOptions = useMemo(() => {
-    const merged = [...TASK_TAG_SUGGESTIONS, ...(tags.data ?? [])];
-    return [...new Set(merged)].map((t) => ({ value: t }));
-  }, [tags.data]);
-
+  const tagOptions = useMemo(() => (tags.data ?? []).map((t) => ({ value: t })), [tags.data]);
   const today = todayStr();
+  const rows = tasks.data ?? [];
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="INBOX"
         title="任务收集箱"
-        description="先记下来，再排优先级 —— 别让想法散落在脑子里"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-            新建任务
-          </Button>
-        }
+        desc="先记下来，再排优先级 —— 别让想法散落在脑子里"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>新建任务</Button>}
       />
 
       {/* 快速收集 */}
-      <div className="card-modern mt-4 flex items-center gap-3 px-4 py-3">
-        <PlusOutlined style={{ color: "#10b981" }} />
-        <Input
-          variant="borderless"
-          placeholder="想到什么就输进来，回车加入收集箱…"
-          value={quickTitle}
-          onChange={(e) => setQuickTitle(e.target.value)}
-          onPressEnter={() => {
-            const title = quickTitle.trim();
-            if (title) createTask.mutate({ title });
-          }}
-          className="!text-[14px]"
-        />
-        <Button type="primary" size="small" disabled={!quickTitle.trim()} onClick={() => createTask.mutate({ title: quickTitle.trim() })}>
-          收下
-        </Button>
+      <div className="panel" style={{ marginTop: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px" }}>
+          <span className="mono" style={{ color: "var(--yellow)" }}>
+            &gt;_
+          </span>
+          <input
+            className="input input--borderless"
+            placeholder="想到什么就输进来，回车加入收集箱…"
+            value={quickTitle}
+            onChange={(e) => setQuickTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              const title = quickTitle.trim();
+              if (title) createTask.mutate({ title });
+            }}
+          />
+          <Button variant="ghost" disabled={!quickTitle.trim()} onClick={() => createTask.mutate({ title: quickTitle.trim() })}>
+            收下
+          </Button>
+        </div>
       </div>
 
-      {/* 筛选 */}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="filter-bar">
         <Segmented
           value={view}
-          onChange={(v) => setView(v as string)}
+          onChange={setView}
           options={[
             { label: "未完成", value: "open" },
             { label: "已完成", value: "done" },
@@ -216,74 +194,59 @@ export function TasksPage() {
             ...(projects.data ?? []).map((p) => ({ label: p.name, value: String(p.id) })),
           ]}
         />
-        {tasks.isFetching && <Spin size="small" />}
+        <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+          {rows.length} 条
+        </span>
       </div>
 
-      {/* 列表 */}
-      <div className="card-modern mt-4 overflow-hidden px-2 py-1">
+      <Panel no="01" title="任务列表" count={`${rows.length} 条`} className="mt-3">
         {tasks.isLoading ? (
-          <div className="py-16 text-center">
-            <Spin />
-          </div>
-        ) : (tasks.data ?? []).length === 0 ? (
-          <Empty className="py-12" image={Empty.PRESENTED_IMAGE_SIMPLE} description="这里空空如也" />
+          <Loading label="LOADING TASKS" />
+        ) : rows.length === 0 ? (
+          <EmptyState code="EMPTY">这里空空如也</EmptyState>
         ) : (
-          <ul className="divide-y divide-black/5 dark:divide-white/5">
-            {(tasks.data ?? []).map((t) => {
+          <div ref={list.ref} className={list.className}>
+            {rows.map((t) => {
               const done = Boolean(t.doneAt);
               const overdue = !done && t.dueDay && t.dueDay < today;
               return (
-                <li key={t.id} className="group flex items-center gap-3 px-3 py-3">
-                  <Checkbox checked={done} onChange={() => toggleTask.mutate(t.id)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`truncate text-[14px] ${done ? "text-neutral-400 line-through" : ""}`}
+                <Row
+                  key={t.id}
+                  done={done}
+                  title={t.title}
+                  sub={t.notes ?? undefined}
+                  right={
+                    <span className="row-fields">
+                      <Priority level={t.priority} />
+                      {t.project && <Chip tone="blue">{t.project.name}</Chip>}
+                      {t.tag && <Chip>{t.tag}</Chip>}
+                      {t.dueDay && (
+                        <span style={{ color: overdue ? "var(--orange)" : "var(--text-3)" }}>
+                          {overdue ? "逾期 " : ""}
+                          {t.dueDay.slice(5)}
+                        </span>
+                      )}
+                      <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(t)} icon={<EditOutlined />} />
+                      <Popconfirm
+                        title="删除这条任务？"
+                        okText="删除"
+                        cancelText="取消"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => removeTask.mutate(t.id)}
                       >
-                        {t.title}
-                      </span>
-                      {t.priority !== "normal" && <Tag color={PRIORITY_COLOR[t.priority]}>{TASK_PRIORITY_LABEL[t.priority]}</Tag>}
-                      {t.project && <Tag color="cyan" className="!m-0">{t.project.name}</Tag>}
-                    </div>
-                    {(t.notes || t.tag || t.dueDay) && (
-                      <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
-                        {t.tag && <Tag className="!m-0">{t.tag}</Tag>}
-                        {t.dueDay && (
-                          <Typography.Text type={overdue ? "danger" : undefined} className="text-xs">
-                            {overdue ? "逾期 " : "截止 "}
-                            {t.dueDay.slice(5)}
-                          </Typography.Text>
-                        )}
-                        {t.notes && <span className="truncate">{t.notes}</span>}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<EditOutlined />}
-                      onClick={() => openEditor(t)}
-                      aria-label="编辑"
-                    />
-                    <Popconfirm
-                      title="删除这条任务？"
-                      okText="删除"
-                      cancelText="取消"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => removeTask.mutate(t.id)}
-                    >
-                      <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label="删除" />
-                    </Popconfirm>
-                  </div>
-                </li>
+                        <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </span>
+                  }
+                >
+                  <Check checked={done} onChange={() => toggleTask.mutate(t.id)} label={t.title} />
+                </Row>
               );
             })}
-          </ul>
+          </div>
         )}
-      </div>
+      </Panel>
 
-      {/* 新建/编辑弹窗 */}
       <Modal
         title={editing ? "编辑任务" : "新建任务"}
         open={creating || Boolean(editing)}
@@ -297,30 +260,30 @@ export function TasksPage() {
         destroyOnHidden
         confirmLoading={updateTask.isPending || createTask.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <Form.Item name="title" label="标题" rules={[{ required: true, message: "标题不能为空" }]}>
             <Input placeholder="要做什么？" maxLength={200} />
           </Form.Item>
           <div className="grid grid-cols-2 gap-x-3">
             <Form.Item name="priority" label="优先级" initialValue="normal">
-              <Select
-                options={TASK_PRIORITIES.map((p) => ({ value: p, label: TASK_PRIORITY_LABEL[p] }))}
-              />
+              <Select options={TASK_PRIORITIES.map((p) => ({ value: p, label: TASK_PRIORITY_LABEL[p] }))} />
             </Form.Item>
             <Form.Item name="tag" label="标签">
               <AutoComplete options={tagOptions} placeholder="工作 / 生活 / 学习…" maxLength={20} />
             </Form.Item>
           </div>
-          <Form.Item name="dueDay" label="截止日">
-            <DatePicker style={{ width: "100%" }} placeholder="可选" />
-          </Form.Item>
-          <Form.Item name="projectId" label="所属项目（可选）">
-            <Select
-              allowClear
-              placeholder="挂到某个项目下"
-              options={(projects.data ?? []).map((p) => ({ label: p.name, value: p.id }))}
-            />
-          </Form.Item>
+          <div className="grid grid-cols-2 gap-x-3">
+            <Form.Item name="dueDay" label="截止日">
+              <DatePicker style={{ width: "100%" }} placeholder="可选" />
+            </Form.Item>
+            <Form.Item name="projectId" label="所属项目（可选）">
+              <Select
+                allowClear
+                placeholder="挂到某个项目下"
+                options={(projects.data ?? []).map((p) => ({ label: p.name, value: p.id }))}
+              />
+            </Form.Item>
+          </div>
           <Form.Item name="notes" label="备注">
             <Input.TextArea rows={3} placeholder="补充细节（可选）" maxLength={2000} />
           </Form.Item>

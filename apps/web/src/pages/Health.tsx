@@ -1,28 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Skeleton,
-  Switch,
-  Tag,
-  Typography,
-} from "antd";
+import { App, Form, Input, InputNumber, Modal, Switch } from "antd";
 import { CloudDownloadOutlined, MinusOutlined, PlusOutlined, SettingOutlined } from "@ant-design/icons";
-import dayjs from "dayjs";
 import { EXERCISE_KINDS, HEALTH_GOALS } from "@lifeos/shared";
+import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { todayStr } from "../lib/format";
 import type { HealthLog, HealthSource } from "../lib/types";
 import { LineChart } from "../components/LineChart";
-import { PageHeader } from "../components/PageHeader";
-
-const GREEN = "#10b981";
+import { Bar, Button, Chip, Loading, Panel } from "../components/ui";
+import { PageHead } from "../components/layout/PageHead";
 
 /** 今天这一行在本地先改、即时落库（单用户本地工具，冲突面为零） */
 interface TodayDraft {
@@ -43,7 +30,6 @@ interface SourceFormValues {
   enabled?: boolean;
 }
 
-/** PUT /health/source 的请求体（字段与后端 SourceDto 对齐，可置 null 清空） */
 interface SourceBody {
   url?: string | null;
   weightPath?: string | null;
@@ -55,53 +41,60 @@ interface SourceBody {
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
-/** 简易条形组：每日一根柱，虚线为目标线（CSS 实现，跟 Linear 风格一致） */
+/** 条形组：每日一根柱，虚线为目标线。柱用蓝（量值），目标线用黄 */
 function DayBars({
   values,
   labels,
   goal,
   unit,
-  color = GREEN,
   goalLabel,
 }: {
   values: (number | null)[];
   labels: string[];
   goal?: number | null;
   unit?: string;
-  color?: string;
   goalLabel?: string;
 }) {
   const shown = values.filter((v): v is number => v != null);
   const max = Math.max(...shown, goal ?? 0, 1) * 1.15;
   return (
     <div>
-      <div className="relative flex h-28 items-end gap-1.5">
+      <div style={{ position: "relative", display: "flex", height: 112, alignItems: "flex-end", gap: 5 }}>
         {goal != null && (
           <div
-            className="pointer-events-none absolute inset-x-0 border-t border-dashed"
-            style={{ bottom: `${(goal / max) * 100}%`, borderColor: "#f59e0b" }}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: `${(goal / max) * 100}%`,
+              borderTop: "1px dashed var(--yellow)",
+              pointerEvents: "none",
+            }}
           >
-            <span className="absolute -top-4 right-0 text-[10px]" style={{ color: "#f59e0b" }}>
+            <span className="mono" style={{ position: "absolute", top: -15, right: 0, fontSize: "var(--fs-micro)", color: "var(--yellow)" }}>
               {goalLabel ?? `目标 ${goal}${unit ?? ""}`}
             </span>
           </div>
         )}
         {values.map((v, i) => (
-          <div key={i} className="flex h-full flex-1 flex-col justify-end" title={labels[i]}>
+          <div key={i} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end" }} title={labels[i]}>
             <div
-              className="w-full rounded-t-md transition-all"
               style={{
+                width: "100%",
                 height: v == null ? 2 : `${Math.max(4, (v / max) * 100)}%`,
-                background: v == null ? "rgba(16,24,40,0.08)" : color,
-                opacity: v == null ? 1 : 0.85,
+                background: v == null ? "var(--line-2)" : "var(--blue)",
+                opacity: v == null ? 1 : 0.9,
+                transition: "height var(--t-slow) var(--ease)",
               }}
             />
           </div>
         ))}
       </div>
-      <div className="mt-1 flex gap-1.5">
+      <div style={{ display: "flex", gap: 5, marginTop: 5 }}>
         {labels.map((l, i) => (
-          <div key={i} className="flex-1 text-center text-[10px] text-neutral-400">{l}</div>
+          <div key={i} className="mono" style={{ flex: 1, textAlign: "center", fontSize: "var(--fs-micro)", color: "var(--text-4)" }}>
+            {l}
+          </div>
         ))}
       </div>
     </div>
@@ -120,6 +113,7 @@ export function HealthPage() {
 
   const [draft, setDraft] = useState<TodayDraft>({});
   const todayRow = useMemo(() => (logs.data ?? []).find((l) => l.day === today), [logs.data, today]);
+
   useEffect(() => {
     if (!todayRow) return;
     setDraft({
@@ -191,7 +185,6 @@ export function HealthPage() {
     setSourceOpen(false);
   };
 
-  // ---------- 图表数据 ----------
   const all = logs.data ?? [];
   const weightSeries = useMemo(
     () => all.filter((l) => l.weightKg != null).map((l) => ({ value: l.weightKg as number, takenAt: l.day })),
@@ -214,6 +207,7 @@ export function HealthPage() {
     };
   }, [all, today]);
   const weekExercise = last7.values.reduce<number>((s, v) => s + (v ?? 0), 0);
+  const exercisePct = Math.min(1, weekExercise / HEALTH_GOALS.weeklyExerciseMinutes);
 
   const last14Sleep = useMemo(() => {
     const days = Array.from({ length: 14 }, (_, i) => dayjs(today).subtract(13 - i, "day").format("YYYY-MM-DD"));
@@ -224,11 +218,7 @@ export function HealthPage() {
     });
     const shown = values.filter((v): v is number => v != null);
     const avg = shown.length ? round1(shown.reduce((s, v) => s + v, 0) / shown.length) : null;
-    return {
-      labels: days.map((d) => dayjs(d).format("M.D")),
-      values,
-      avg,
-    };
+    return { labels: days.map((d) => dayjs(d).format("M.D")), values, avg };
   }, [all, today]);
 
   const sleepHours = draft.sleepMinutes != null ? round1(draft.sleepMinutes / 60) : null;
@@ -236,54 +226,45 @@ export function HealthPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="HEALTH"
         title="健康记录"
-        description="每天一行：体重、运动、睡眠。手动记，或者接手表的 JSON 接口自动采集"
-        extra={
+        desc="每天一行：体重、运动、睡眠。手动记，或者接手表的 JSON 接口自动采集"
+        actions={
           <>
-            {src?.enabled && (
-              <Tag icon={<CloudDownloadOutlined />} color="success">自动采集中</Tag>
-            )}
-            {src?.lastError && (
-              <Tag color="error" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={src.lastError}>
-                上次同步失败
-              </Tag>
-            )}
-            <Button icon={<CloudDownloadOutlined />} loading={fetchNow.isPending} onClick={() => fetchNow.mutate()}>
+            {src?.enabled && <Chip tone="green">自动采集中</Chip>}
+            {src?.lastError && <Chip tone="red" >上次同步失败</Chip>}
+            <Button variant="ghost" onClick={() => fetchNow.mutate()} disabled={fetchNow.isPending} icon={<CloudDownloadOutlined />}>
               立即同步
             </Button>
-            <Button icon={<SettingOutlined />} onClick={openSourceEditor}>数据源</Button>
+            <Button variant="ghost" onClick={openSourceEditor} icon={<SettingOutlined />}>数据源</Button>
           </>
         }
       />
 
       {logs.isLoading ? (
-        <div className="py-16 text-center"><Skeleton active paragraph={{ rows: 6 }} /></div>
+        <Loading label="LOADING HEALTH" />
       ) : (
         <>
-          {/* 今日三联 */}
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* 今日三联：主值 + 调节控件 */}
+          <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginTop: 18 }}>
             {/* 体重 */}
-            <section className="card-modern card-hover p-5">
-              <Typography.Text type="secondary" className="text-xs">今日体重</Typography.Text>
-              <div className="mt-1 flex items-end gap-1">
-                <span className="tabular-nums text-[28px] font-semibold leading-none">
+            <article className="card">
+              <div className="field-k">今日体重</div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 8 }}>
+                <span className="mono" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1 }}>
                   {draft.weightKg != null ? draft.weightKg.toFixed(1) : "—"}
                 </span>
-                <span className="text-sm text-neutral-400">kg</span>
+                <span style={{ fontSize: "var(--fs-md)", color: "var(--text-3)" }}>kg</span>
                 {weightDelta != null && weightDelta !== 0 && (
-                  <span className={`ml-2 text-xs ${weightDelta < 0 ? "" : "text-neutral-500"}`} style={weightDelta < 0 ? { color: GREEN } : undefined}>
-                    {weightDelta > 0 ? "+" : ""}{weightDelta} kg · 近两周
+                  <span style={{ marginLeft: 8, fontSize: "var(--fs-xs)", color: weightDelta < 0 ? "var(--green)" : "var(--text-3)" }}>
+                    {weightDelta > 0 ? "+" : ""}
+                    {weightDelta} kg · 近两周
                   </span>
                 )}
               </div>
-              <div className="mt-3 flex items-center gap-2">
-                <Button
-                  size="small"
-                  icon={<MinusOutlined />}
-                  aria-label="体重减 0.1"
-                  onClick={() => patchToday({ weightKg: round1((draft.weightKg ?? 70) - 0.1) })}
-                />
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12 }}>
+                <Button variant="icon" ariaLabel="体重减 0.1" onClick={() => patchToday({ weightKg: round1((draft.weightKg ?? 70) - 0.1) })} icon={<MinusOutlined />} />
                 <InputNumber
                   value={draft.weightKg ?? undefined}
                   min={20}
@@ -294,29 +275,23 @@ export function HealthPage() {
                   onBlur={() => draft.weightKg != null && patchToday({ weightKg: draft.weightKg })}
                   onPressEnter={() => draft.weightKg != null && patchToday({ weightKg: draft.weightKg })}
                 />
-                <Button
-                  size="small"
-                  icon={<PlusOutlined />}
-                  aria-label="体重加 0.1"
-                  onClick={() => patchToday({ weightKg: round1((draft.weightKg ?? 70) + 0.1) })}
-                />
+                <Button variant="icon" ariaLabel="体重加 0.1" onClick={() => patchToday({ weightKg: round1((draft.weightKg ?? 70) + 0.1) })} icon={<PlusOutlined />} />
               </div>
-            </section>
+            </article>
 
             {/* 运动 */}
-            <section className="card-modern card-hover p-5">
-              <Typography.Text type="secondary" className="text-xs">今日运动</Typography.Text>
-              <div className="mt-1 flex items-end gap-1">
-                <span className="tabular-nums text-[28px] font-semibold leading-none">{draft.exerciseMinutes ?? "—"}</span>
-                <span className="text-sm text-neutral-400">分钟{draft.exerciseKind ? ` · ${draft.exerciseKind}` : ""}</span>
+            <article className="card">
+              <div className="field-k">今日运动</div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 8 }}>
+                <span className="mono" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1 }}>
+                  {draft.exerciseMinutes ?? "—"}
+                </span>
+                <span style={{ fontSize: "var(--fs-md)", color: "var(--text-3)" }}>
+                  分钟{draft.exerciseKind ? ` · ${draft.exerciseKind}` : ""}
+                </span>
               </div>
-              <div className="mt-3 flex items-center gap-2">
-                <Button
-                  size="small"
-                  icon={<MinusOutlined />}
-                  aria-label="运动减 5 分钟"
-                  onClick={() => patchToday({ exerciseMinutes: Math.max(0, (draft.exerciseMinutes ?? 0) - 5) })}
-                />
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12 }}>
+                <Button variant="icon" ariaLabel="运动减 5 分钟" onClick={() => patchToday({ exerciseMinutes: Math.max(0, (draft.exerciseMinutes ?? 0) - 5) })} icon={<MinusOutlined />} />
                 <InputNumber
                   value={draft.exerciseMinutes ?? undefined}
                   min={0}
@@ -327,35 +302,39 @@ export function HealthPage() {
                   onBlur={() => draft.exerciseMinutes != null && patchToday({ exerciseMinutes: draft.exerciseMinutes })}
                   onPressEnter={() => draft.exerciseMinutes != null && patchToday({ exerciseMinutes: draft.exerciseMinutes })}
                 />
-                <Button
-                  size="small"
-                  icon={<PlusOutlined />}
-                  aria-label="运动加 5 分钟"
-                  onClick={() => patchToday({ exerciseMinutes: (draft.exerciseMinutes ?? 0) + 5 })}
-                />
+                <Button variant="icon" ariaLabel="运动加 5 分钟" onClick={() => patchToday({ exerciseMinutes: (draft.exerciseMinutes ?? 0) + 5 })} icon={<PlusOutlined />} />
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 10 }}>
                 {EXERCISE_KINDS.map((k) => (
-                  <Tag.CheckableTag
+                  <button
                     key={k}
-                    checked={draft.exerciseKind === k}
-                    onChange={(checked) => patchToday({ exerciseKind: checked ? k : null })}
+                    type="button"
+                    className="chip"
+                    onClick={() => patchToday({ exerciseKind: draft.exerciseKind === k ? null : k })}
+                    style={{
+                      cursor: "pointer",
+                      background: draft.exerciseKind === k ? "var(--yellow-bg)" : "transparent",
+                      borderColor: draft.exerciseKind === k ? "var(--yellow-line)" : "var(--line-2)",
+                      color: draft.exerciseKind === k ? "var(--yellow)" : "var(--text-2)",
+                    }}
                   >
                     {k}
-                  </Tag.CheckableTag>
+                  </button>
                 ))}
               </div>
-            </section>
+            </article>
 
             {/* 睡眠 */}
-            <section className="card-modern card-hover p-5">
-              <Typography.Text type="secondary" className="text-xs">昨晚睡眠</Typography.Text>
-              <div className="mt-1 flex items-end gap-1">
-                <span className="tabular-nums text-[28px] font-semibold leading-none">{sleepHours ?? "—"}</span>
-                <span className="text-sm text-neutral-400">小时</span>
-                {draft.deepSleepPct != null && <span className="ml-2 text-xs text-neutral-500">深睡 {draft.deepSleepPct}%</span>}
+            <article className="card">
+              <div className="field-k">昨晚睡眠</div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 8 }}>
+                <span className="mono" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1 }}>{sleepHours ?? "—"}</span>
+                <span style={{ fontSize: "var(--fs-md)", color: "var(--text-3)" }}>小时</span>
+                {draft.deepSleepPct != null && (
+                  <span style={{ marginLeft: 8, fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>深睡 {draft.deepSleepPct}%</span>
+                )}
               </div>
-              <div className="mt-3 flex items-center gap-2">
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12 }}>
                 <InputNumber
                   value={sleepHours ?? undefined}
                   min={0}
@@ -376,63 +355,64 @@ export function HealthPage() {
                   onBlur={() => patchToday({ sleepWindow: draft.sleepWindow ?? null })}
                 />
               </div>
-              <Typography.Text type="secondary" className="mt-2 block text-[11px]">
+              <div style={{ marginTop: 10, fontSize: "var(--fs-micro)", color: "var(--text-4)" }}>
                 目标 {HEALTH_GOALS.sleepMinutes / 60} 小时 · 手表数据可自动同步
-              </Typography.Text>
-            </section>
+              </div>
+            </article>
           </div>
 
-          {/* 图表区 */}
-          <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <section className="card-modern p-5 xl:col-span-3">
-              <div className="mb-2 flex items-center justify-between">
-                <Typography.Text strong>体重 · 90 天</Typography.Text>
-                {weightDelta != null && (
-                  <Typography.Text type="secondary" className="text-xs">
-                    {weightDelta <= 0 ? `${weightDelta} kg` : `+${weightDelta} kg`}（近两周）
-                  </Typography.Text>
-                )}
+          <div style={{ marginTop: 12 }}>
+            <Panel
+              no="01"
+              title="体重 · 90 天"
+              count={weightDelta != null ? `${weightDelta <= 0 ? "" : "+"}${weightDelta} kg（近两周）` : undefined}
+            >
+              <div className="panel-body-pad">
+                <LineChart points={weightSeries} height={200} formatValue={(v) => `${v.toFixed(1)} kg`} />
               </div>
-              <LineChart points={weightSeries} height={200} formatValue={(v) => `${v.toFixed(1)} kg`} />
-            </section>
+            </Panel>
+          </div>
 
-            <section className="card-modern p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <Typography.Text strong>运动 · 本周分钟</Typography.Text>
-                <Typography.Text type="secondary" className="text-xs">
-                  本周 {weekExercise} / {HEALTH_GOALS.weeklyExerciseMinutes} 分钟
-                  {weekExercise >= HEALTH_GOALS.weeklyExerciseMinutes && " · 已达标 🎉"}
-                </Typography.Text>
+          <div className="cols" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)" }}>
+            <Panel
+              no="02"
+              title="运动 · 本周分钟"
+              count={`${weekExercise} / ${HEALTH_GOALS.weeklyExerciseMinutes}`}
+            >
+              <div className="panel-body-pad">
+                <div style={{ marginBottom: 12 }}>
+                  <Bar value={exercisePct} thick />
+                  {weekExercise >= HEALTH_GOALS.weeklyExerciseMinutes && (
+                    <div style={{ marginTop: 8 }}>
+                      <Chip tone="green">已达标</Chip>
+                    </div>
+                  )}
+                </div>
+                <DayBars
+                  values={last7.values}
+                  labels={last7.labels}
+                  goal={Math.round(HEALTH_GOALS.weeklyExerciseMinutes / 7)}
+                  unit="′"
+                  goalLabel={`日均 ${Math.round(HEALTH_GOALS.weeklyExerciseMinutes / 7)}′`}
+                />
               </div>
-              <DayBars
-                values={last7.values}
-                labels={last7.labels}
-                goal={Math.round(HEALTH_GOALS.weeklyExerciseMinutes / 7)}
-                unit="′"
-                goalLabel={`日均 ${Math.round(HEALTH_GOALS.weeklyExerciseMinutes / 7)}′`}
-              />
-            </section>
+            </Panel>
 
-            <section className="card-modern p-5 xl:col-span-2">
-              <div className="mb-3 flex items-center justify-between">
-                <Typography.Text strong>睡眠 · 近 14 天</Typography.Text>
-                <Typography.Text type="secondary" className="text-xs">
-                  {last14Sleep.avg != null ? `均值 ${last14Sleep.avg}h` : "暂无数据"}
-                </Typography.Text>
+            <Panel no="03" title="睡眠 · 近 14 天" count={last14Sleep.avg != null ? `均值 ${last14Sleep.avg}h` : "暂无数据"}>
+              <div className="panel-body-pad">
+                <DayBars
+                  values={last14Sleep.values}
+                  labels={last14Sleep.labels}
+                  goal={HEALTH_GOALS.sleepMinutes / 60}
+                  unit="h"
+                  goalLabel={`目标 ${HEALTH_GOALS.sleepMinutes / 60}h`}
+                />
               </div>
-              <DayBars
-                values={last14Sleep.values}
-                labels={last14Sleep.labels}
-                goal={HEALTH_GOALS.sleepMinutes / 60}
-                unit="h"
-                goalLabel={`目标 ${HEALTH_GOALS.sleepMinutes / 60}h`}
-              />
-            </section>
+            </Panel>
           </div>
         </>
       )}
 
-      {/* 数据源配置 */}
       <Modal
         title="健康数据源 · JSON 接口"
         open={sourceOpen}
@@ -443,10 +423,10 @@ export function HealthPage() {
         destroyOnHidden
         confirmLoading={saveSource.isPending}
       >
-        <Typography.Paragraph type="secondary" className="!mb-3 !text-xs">
+        <p style={{ margin: "0 0 14px", fontSize: "var(--fs-xs)", color: "var(--text-3)", lineHeight: 1.7 }}>
           填一个返回 JSON 的 http(s) 地址（比如手表 App 的开放接口），再用点路径取值；每天会自动同步一次。
-        </Typography.Paragraph>
-        <Form form={sourceForm} layout="vertical" className="!pt-1">
+        </p>
+        <Form form={sourceForm} layout="vertical">
           <Form.Item name="url" label="数据地址" rules={[{ required: true, message: "填一个返回 JSON 的 http(s) 地址" }]}>
             <Input placeholder="https://api.example.com/wearables/today" />
           </Form.Item>
@@ -468,10 +448,10 @@ export function HealthPage() {
             <Switch />
           </Form.Item>
           {src?.lastFetchedAt && (
-            <Typography.Text type="secondary" className="text-xs">
+            <div className="mono" style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
               上次同步：{dayjs(src.lastFetchedAt).format("MM-DD HH:mm")}
               {src.lastError ? ` · 失败：${src.lastError}` : " · 成功"}
-            </Typography.Text>
+            </div>
           )}
         </Form>
       </Modal>

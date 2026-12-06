@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeOS · 终末地风格</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   终末地风格契约（依据公开解析提炼）
+   颜色系统角色：黄=导航/选中/进度填充 · 橙=通知菱形/倒计时
+                蓝=量值图表 · 红=危险 · 绿=确认 · 荧光黄绿=增益
+   形状遵循意义：角切/楔形/括号=机械·导航·权威 · 圆/弧=仪表·技能
+                胶囊=对话·筛选·资源·紧凑控件
+   材质基底：水泥灰 / 烟熏炭黑，不用纯黑
+   动效：直线折线位移、按钮按压回弹顿挫、模块折叠展开、
+        依次延迟入场、粒子收缩蓄力、统一时长与缓动
+   ═══════════════════════════════════════════════════════════ */
+:root{
+  /* 烟熏炭黑材质层级 */
+  --bg:#16181a;
+  --bg-2:#1b1e21;
+  --surface:#22262a;
+  --surface-2:#2a2f34;
+  --surface-3:#343a40;
+  --line:rgba(255,255,255,.09);
+  --line-2:rgba(255,255,255,.17);
+  --line-3:rgba(255,255,255,.34);
+
+  --text:#f0f2f3;
+  --text-2:rgba(240,242,243,.68);
+  --text-3:rgba(240,242,243,.44);
+  --text-4:rgba(240,242,243,.24);
+
+  /* 柠檬黄：主题色，非荧光，带暖调 */
+  --yellow:#ffe600;
+  --yellow-2:#fff04d;
+  --yellow-bg:rgba(255,230,0,.12);
+  --yellow-line:rgba(255,230,0,.5);
+  --orange:#ff8a1f;      /* 第二强调：通知菱形、倒计时 */
+  --orange-bg:rgba(255,138,31,.13);
+  --lime:#c8ff3d;        /* 荧光黄绿：增益与增量 */
+  --lime-bg:rgba(200,255,61,.12);
+  --blue:#4aa8ff;        /* 量值图表与流程 */
+  --blue-bg:rgba(74,168,255,.12);
+  --red:#ff4d4d;
+  --red-bg:rgba(255,77,77,.12);
+  --green:#46d98a;
+
+  --cut:12px;
+  --strong:3px;
+
+  --f-display:'Barlow Condensed','Noto Sans SC',sans-serif;
+  --f-sans:'Noto Sans SC',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+
+  /* 统一动效规范：统一时长、统一缓动 */
+  --ease:cubic-bezier(.22,.68,.32,1);      /* 机械咬合：快起慢收 */
+  --ease-snap:cubic-bezier(.16,1,.3,1);    /* 顿挫感 */
+  --t-fast:140ms;
+  --t-base:240ms;
+  --t-slow:420ms;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--f-sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* 底层：等高线 + 网格扫描（技术纹理 ≤3 套，低对比） */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+  background-size:48px 48px}
+.contours{position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background:repeating-radial-gradient(circle at 78% 22%,transparent 0 38px,rgba(255,255,255,.028) 38px 39px)}
+/* 扫描线：缓慢下移，到达底部后淡出，不留残留 */
+.scanline{position:fixed;left:0;right:0;height:140px;pointer-events:none;opacity:0;
+  background:linear-gradient(180deg,transparent,rgba(255,230,0,.035) 60%,rgba(255,230,0,.07) 96%,transparent);
+  animation:scan 9s linear infinite}
+@keyframes scan{0%{transform:translateY(-160px);opacity:0}
+  8%{opacity:1}
+  88%{opacity:1}
+  100%{transform:translateY(100vh);opacity:0}}
+
+/* 光标追光：局部光影反馈 */
+.glow{position:fixed;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,230,0,.055),transparent 62%);
+  transform:translate3d(var(--mx,50vw),var(--my,50vh),0);transition:transform .5s var(--ease)}
+
+.app{position:relative;display:flex;height:100vh}
+
+/* ══════════ 侧栏 ══════════ */
+.side{width:214px;flex-shrink:0;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg-2)}
+.brand{padding:18px 16px 15px;border-bottom:1px solid var(--line)}
+.brand .row{display:flex;align-items:center;gap:10px}
+/* 角切 = 机械/导航/权威 */
+.logo{width:28px;height:28px;flex-shrink:0;background:var(--yellow);position:relative;
+  clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));
+  transition:transform var(--t-base) var(--ease-snap)}
+.brand:hover .logo{transform:rotate(90deg)}
+.logo::after{content:"";position:absolute;inset:8px;background:var(--bg-2);
+  clip-path:polygon(0 0,calc(100% - 4px) 0,100% 4px,100% 100%,4px 100%,0 calc(100% - 4px))}
+.brand .nm{font-family:var(--f-display);font-size:19px;font-weight:600;letter-spacing:.14em;line-height:1}
+.brand .sub{font-family:var(--f-mono);font-size:8.5px;letter-spacing:.2em;color:var(--text-3);margin-top:9px}
+
+.search{margin:12px 12px 2px;padding:7px 10px;border:1px solid var(--line-2);display:flex;align-items:center;gap:8px;
+  color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:var(--f-mono);position:relative;overflow:hidden;
+  transition:border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.search::after{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--yellow-bg);transition:width var(--t-base) var(--ease)}
+.search:hover{border-color:var(--yellow-line);color:var(--text)}
+.search:hover::after{width:100%}
+.search > *{position:relative;z-index:1}
+.search kbd{margin-left:auto;font-size:9.5px;color:var(--text-3)}
+
+.nav{flex:1;overflow:auto;padding:6px 0 12px}
+.nav-g{padding:15px 16px 6px;font-family:var(--f-display);font-size:10.5px;letter-spacing:.22em;color:var(--text-4);display:flex;align-items:center;gap:8px;font-weight:500}
+.nav-g::after{content:"";flex:1;height:1px;background:var(--line)}
+.nav-i{display:flex;align-items:center;gap:9px;padding:7px 16px;color:var(--text-2);cursor:pointer;position:relative;font-size:12.5px;
+  transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.nav-i svg{width:14px;height:14px;flex-shrink:0;opacity:.7;transition:opacity var(--t-fast)}
+.nav-i .cd{margin-left:auto;font-family:var(--f-mono);font-size:9.5px;color:var(--text-3);transition:color var(--t-fast)}
+/* 悬停：线条延伸 + 轻微位移（两项变化） */
+.nav-i::before{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--yellow);transition:width var(--t-base) var(--ease)}
+.nav-i:hover{color:var(--text);background:rgba(255,255,255,.04);transform:translateX(3px)}
+.nav-i:hover::before{width:2px}
+/* 选中 = 黄色（黄色的职责之一） */
+.nav-i.on{color:var(--yellow);background:var(--yellow-bg)}
+.nav-i.on::before{width:var(--strong)}
+.nav-i.on svg{opacity:1}
+.nav-i.on .cd{color:var(--yellow)}
+.nav-i:active{transform:translateX(5px) scale(.985)}
+
+.side-foot{padding:11px 16px;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:9px;color:var(--text-3);letter-spacing:.12em;display:flex;align-items:center;gap:7px}
+.side-foot i{width:5px;height:5px;background:var(--green);display:inline-block;animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+/* ══════════ 主区 ══════════ */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.top{height:38px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:16px;background:var(--bg-2)}
+.crumb{font-family:var(--f-display);font-size:11.5px;letter-spacing:.2em;color:var(--text-3)}
+.crumb b{color:var(--text);font-weight:600}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:18px;font-family:var(--f-mono);font-size:10px;color:var(--text-3);letter-spacing:.08em}
+.top-r .k{color:var(--text-4);margin-right:6px}
+.top-r .v{color:var(--text-2)}
+.vsep{width:1px;height:11px;background:var(--line-2)}
+/* 实时时钟：数字跳动 */
+.clock{color:var(--yellow);font-variant-numeric:tabular-nums}
+
+.body{flex:1;overflow:auto;padding:22px 22px 26px;scroll-behavior:smooth}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.head .eyebrow{font-family:var(--f-display);font-size:11px;letter-spacing:.24em;color:var(--text-3);margin-bottom:10px;display:flex;align-items:center;gap:9px}
+.head .eyebrow::before{content:"";width:20px;height:2px;background:var(--yellow)}
+.head h1{font-family:var(--f-display);font-size:31px;font-weight:600;letter-spacing:.04em;line-height:1.15}
+.head h1 em{font-style:normal;font-family:var(--f-sans);font-size:14px;font-weight:400;color:var(--text-3);margin-left:12px;letter-spacing:0}
+/* 幽灵字体：巨型轮廓数字索引区块 */
+.ghost{position:absolute;right:22px;top:52px;font-family:var(--f-display);font-size:150px;font-weight:700;line-height:1;
+  color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.05);pointer-events:none;user-select:none;letter-spacing:-.02em}
+
+.head-r{display:flex;gap:0;border:1px solid var(--line-2);background:var(--surface)}
+.head-r div{padding:8px 15px;border-right:1px solid var(--line);text-align:right;position:relative;overflow:hidden}
+.head-r div:last-child{border-right:0}
+.head-r div::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:var(--yellow);transition:height var(--t-base) var(--ease)}
+.head-r div:hover::after{height:2px}
+.head-r .k{font-family:var(--f-display);font-size:9.5px;letter-spacing:.2em;color:var(--text-3)}
+.head-r .v{font-family:var(--f-mono);font-size:15px;margin-top:3px;font-weight:500}
+
+/* ── KPI ── */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);padding:14px 16px 13px;position:relative;overflow:hidden;
+  transition:border-color var(--t-base) var(--ease),transform var(--t-base) var(--ease),background var(--t-base) var(--ease)}
+/* 楔形：右下角切 */
+.kpi::before{content:"";position:absolute;bottom:-1px;right:-1px;width:var(--cut);height:var(--cut);
+  background:linear-gradient(135deg,transparent 50%,var(--line-2) 50%,var(--line-2) 53%,transparent 53%)}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--yellow);transition:width var(--t-base) var(--ease)}
+.kpi:hover{border-color:var(--line-3);transform:translateY(-2px);background:var(--surface-2)}
+.kpi:hover::after{width:2px}
+.kpi .k{font-family:var(--f-display);font-size:10.5px;letter-spacing:.2em;color:var(--text-3);display:flex;align-items:center;gap:8px}
+.kpi .k b{font-family:var(--f-mono);font-size:9px;color:var(--text-4);font-weight:400}
+.kpi .v{font-family:var(--f-mono);font-size:30px;font-weight:500;line-height:1.1;margin-top:10px;letter-spacing:-.01em}
+.kpi .v small{font-size:12px;color:var(--text-3);font-weight:400;margin-left:4px}
+.kpi .f{margin-top:9px;font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+/* 增益 chip 用荧光黄绿 */
+.chip{display:inline-block;font-family:var(--f-mono);font-size:9.5px;padding:1px 5px;border:1px solid var(--line-2);color:var(--text-2);letter-spacing:.05em;line-height:1.5;
+  transition:transform var(--t-fast) var(--ease)}
+.chip.y{border-color:var(--yellow-line);color:var(--yellow);background:var(--yellow-bg)}
+.chip.o{border-color:rgba(255,138,31,.5);color:var(--orange);background:var(--orange-bg)}
+.chip.l{border-color:rgba(200,255,61,.45);color:var(--lime);background:var(--lime-bg)}
+.chip.g{border-color:rgba(70,217,138,.45);color:var(--green)}
+
+.cols{display:grid;grid-template-columns:1.52fr 1fr;gap:12px;margin-top:14px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+
+/* ── 面板：角切 + 折叠展开入场 ── */
+.panel{background:var(--surface);border:1px solid var(--line);position:relative;overflow:hidden;
+  transform-origin:top center}
+.panel::before{content:"";position:absolute;top:-1px;right:-1px;width:var(--cut);height:var(--cut);
+  background:linear-gradient(225deg,var(--bg) 50%,var(--line-2) 50%,var(--line-2) 53%,transparent 53%);z-index:1}
+.p-h{display:flex;align-items:center;gap:11px;padding:10px 14px;border-bottom:1px solid var(--line);position:relative;background:var(--surface-2)}
+.p-h::after{content:"";position:absolute;left:0;bottom:-1px;height:1px;width:0;background:var(--yellow);transition:width var(--t-slow) var(--ease)}
+.panel:hover .p-h::after{width:100%}
+.p-h .no{font-family:var(--f-mono);font-size:9.5px;color:var(--text-3)}
+.p-h h2{font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.14em}
+.p-h .cnt{margin-left:auto;font-family:var(--f-mono);font-size:9.5px;color:var(--text-3);letter-spacing:.06em}
+.p-h .more{font-family:var(--f-mono);font-size:9.5px;color:var(--text-3);letter-spacing:.08em;cursor:pointer;
+  transition:color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.p-h .more:hover{color:var(--yellow);transform:translateX(3px)}
+
+/* ── 任务行：悬停位移 + 勾选动画 ── */
+.task{display:flex;align-items:center;gap:11px;padding:9px 14px;border-bottom:1px solid var(--line);position:relative;
+  transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.task:last-child{border-bottom:0}
+.task::before{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--yellow);transition:width var(--t-fast) var(--ease)}
+.task:hover{background:rgba(255,255,255,.035);transform:translateX(3px)}
+.task:hover::before{width:2px}
+.cb{width:13px;height:13px;border:1px solid var(--line-3);flex-shrink:0;position:relative;cursor:pointer;
+  transition:border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-snap)}
+.cb:hover{border-color:var(--yellow);transform:scale(1.15)}
+.cb:active{transform:scale(.85)}
+.cb.done{background:var(--yellow);border-color:var(--yellow)}
+.cb.done::after{content:"";position:absolute;left:3.5px;top:.5px;width:3.5px;height:7px;border:solid var(--bg);border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);animation:check var(--t-base) var(--ease-snap)}
+@keyframes check{0%{transform:rotate(45deg) scale(0);opacity:0}60%{transform:rotate(45deg) scale(1.25)}100%{transform:rotate(45deg) scale(1);opacity:1}}
+.task .t{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color var(--t-base) var(--ease)}
+.task.done .t{color:var(--text-3);text-decoration:line-through}
+.task .fl{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pri{font-family:var(--f-mono);font-size:9.5px;color:var(--text-3);display:inline-flex;align-items:center;gap:4px}
+.pri i{width:0;height:0;border-left:3.5px solid transparent;border-right:3.5px solid transparent;display:inline-block}
+.pri.h i{border-bottom:6px solid var(--orange)}
+.pri.n i{border-bottom:6px solid var(--text-3)}
+.pri.l i{border-bottom:6px solid var(--text-4)}
+
+/* ── 习惯：圆形仪表（圆=仪表）+ 黄色进度 ── */
+.habits{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
+.habit{background:var(--surface);padding:12px 13px;cursor:pointer;position:relative;overflow:hidden;
+  transition:background var(--t-fast) var(--ease)}
+.habit:hover{background:var(--surface-2)}
+.habit .top{display:flex;align-items:center;gap:9px}
+.habit .em{font-size:15px;line-height:1;transition:transform var(--t-base) var(--ease-snap)}
+.habit:hover .em{transform:scale(1.18) rotate(-6deg)}
+.habit .n{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
+.habit .st{margin-top:9px;display:flex;align-items:baseline;gap:4px}
+.habit .st b{font-family:var(--f-mono);font-size:18px;font-weight:500}
+.habit .st span{font-size:10px;color:var(--text-3)}
+/* 灰轨 + 黄填充（进度归黄） */
+.habit .tr{margin-top:8px;height:3px;background:var(--line-2);position:relative;overflow:hidden}
+.habit .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--yellow);transform-origin:left;transition:transform var(--t-slow) var(--ease)}
+.habit.ok::after{content:"DONE";position:absolute;top:11px;right:12px;font-family:var(--f-mono);font-size:8px;letter-spacing:.14em;color:var(--yellow)}
+.habit.ok .em{animation:pop .5s var(--ease-snap)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+
+/* ── 收支：量值图表用蓝 ── */
+.money{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.money div{padding:12px 14px;border-right:1px solid var(--line);position:relative;overflow:hidden}
+.money div:last-child{border-right:0}
+.money div::after{content:"";position:absolute;left:0;bottom:0;height:0;width:100%;background:var(--yellow);transition:height var(--t-base) var(--ease)}
+.money div:hover::after{height:1px}
+.money .k{font-family:var(--f-display);font-size:10px;letter-spacing:.2em;color:var(--text-3)}
+.money .v{font-family:var(--f-mono);font-size:17px;margin-top:6px;font-weight:500}
+.cats{padding:13px 14px}
+.cat{display:flex;align-items:center;gap:10px;padding:4px 0}
+.cat .nm{width:52px;font-size:11.5px;color:var(--text-2);flex-shrink:0}
+.cat .tr{flex:1;height:4px;background:var(--line-2);position:relative;overflow:hidden}
+.cat .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--blue);transform-origin:left;transition:transform var(--t-slow) var(--ease)}
+.cat:hover .tr i{filter:brightness(1.3)}
+.cat .am{font-family:var(--f-mono);font-size:11px;color:var(--text-2);width:66px;text-align:right;flex-shrink:0}
+.cat .pc{font-family:var(--f-mono);font-size:10px;color:var(--text-3);width:30px;text-align:right;flex-shrink:0}
+
+/* ── 目标：分段轨道，黄色填充 ── */
+.goal{padding:12px 14px;border-bottom:1px solid var(--line);transition:background var(--t-fast) var(--ease)}
+.goal:last-child{border-bottom:0}
+.goal:hover{background:rgba(255,255,255,.03)}
+.goal .r1{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.goal .nm{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal .nm em{font-style:normal;font-family:var(--f-mono);font-size:9.5px;color:var(--text-3);margin-left:7px}
+.goal .pc{font-family:var(--f-mono);font-size:11.5px;color:var(--yellow);flex-shrink:0}
+.seg{margin-top:7px;height:4px;display:flex;gap:1px}
+.seg i{flex:1;background:var(--line-2);transform-origin:left;transition:background var(--t-base) var(--ease)}
+.seg i.f{background:var(--yellow)}
+
+/* ── 决策清单 ── */
+.al{display:flex;align-items:center;gap:11px;padding:10px 14px;border-bottom:1px solid var(--line);position:relative;
+  transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.al:last-child{border-bottom:0}
+.al::before{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:var(--orange);transition:width var(--t-fast) var(--ease)}
+.al:hover{background:rgba(255,255,255,.035);transform:translateX(3px)}
+.al:hover::before{width:2px}
+.al .ix{font-family:var(--f-mono);font-size:9px;color:var(--text-4);width:16px;flex-shrink:0}
+.al .tx{flex:1;min-width:0}
+.al .nm{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al .sb{font-size:10.5px;color:var(--text-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al .rt{font-family:var(--f-mono);font-size:10px;flex-shrink:0}
+
+/* ── 通知菱形（橙色的职责）：倒计时与警示 ── */
+.notice{display:flex;align-items:center;gap:11px;padding:11px 14px;border:1px solid rgba(255,138,31,.42);background:var(--orange-bg);position:relative;overflow:hidden}
+.notice::after{content:"";position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,138,31,.16),transparent);animation:sweep 3.4s var(--ease) infinite}
+@keyframes sweep{0%{left:-60%}55%,100%{left:130%}}
+.notice .dm{width:16px;height:16px;flex-shrink:0;position:relative;transform:rotate(45deg);overflow:hidden;animation:diamond 2.6s var(--ease-snap) infinite}
+.notice .dm::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,var(--orange) 0 3px,#1a1206 3px 6px)}
+@keyframes diamond{0%,70%,100%{transform:rotate(45deg) scale(1)}80%{transform:rotate(45deg) scale(1.22)}90%{transform:rotate(45deg) scale(.94)}}
+.notice .tx{flex:1;min-width:0;position:relative;z-index:1}
+.notice .nm{font-size:12px;color:var(--orange);font-weight:500}
+.notice .sb{font-size:10.5px;color:rgba(255,138,31,.75);margin-top:1px}
+.notice .rt{font-family:var(--f-mono);font-size:10px;color:var(--orange);flex-shrink:0;letter-spacing:.05em;position:relative;z-index:1}
+
+.spark{width:48px;height:14px;flex-shrink:0}
+.spark polyline{stroke-dasharray:100;stroke-dashoffset:100;animation:draw 1.2s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* ── 按钮：胶囊 + 圆形图标芯片（终末地规范主 CTA） ── */
+.cta{display:inline-flex;align-items:center;gap:9px;padding:5px 16px 5px 5px;border-radius:999px;background:var(--text);color:var(--bg);
+  font-size:12.5px;font-weight:500;cursor:pointer;border:0;font-family:var(--f-sans);
+  transition:transform var(--t-fast) var(--ease-snap),box-shadow var(--t-base) var(--ease)}
+.cta .ic{width:24px;height:24px;border-radius:50%;background:var(--bg);color:var(--yellow);display:flex;align-items:center;justify-content:center;
+  font-family:var(--f-mono);font-size:12px;transition:transform var(--t-base) var(--ease-snap)}
+.cta:hover{transform:translateY(-1px);box-shadow:0 6px 20px -8px rgba(255,230,0,.5)}
+.cta:hover .ic{transform:rotate(90deg)}
+/* 按压回弹与顿挫 */
+.cta:active{transform:translateY(1px) scale(.97)}
+.cta-ghost{display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;background:var(--surface-2);color:var(--text-2);
+  border:1px solid var(--line-2);font-size:12px;cursor:pointer;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease-snap)}
+.cta-ghost:hover{background:var(--surface-3);color:var(--text)}
+.cta-ghost:active{transform:scale(.96)}
+
+.status{height:26px;flex-shrink:0;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:16px;
+  font-family:var(--f-mono);font-size:9px;color:var(--text-3);letter-spacing:.1em;background:var(--bg-2)}
+.status .sp{margin-left:auto}
+.status b{color:var(--text-2);font-weight:400}
+
+/* ══════════ 入场动效：模块折叠展开 + 依次延迟 ══════════ */
+.reveal{opacity:0;transform:translateY(14px) scaleY(.96);transform-origin:top center;
+  transition:opacity var(--t-slow) var(--ease),transform var(--t-slow) var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.kpi.reveal{transform:translateY(16px)}
+.kpi.reveal.in{transform:none}
+/* 面板内条目依次延迟入场 */
+.stagger > *{opacity:0;transform:translateX(-10px);transition:opacity var(--t-base) var(--ease),transform var(--t-base) var(--ease)}
+.stagger.in > *{opacity:1;transform:none}
+.stagger.in > *:nth-child(1){transition-delay:40ms}
+.stagger.in > *:nth-child(2){transition-delay:90ms}
+.stagger.in > *:nth-child(3){transition-delay:140ms}
+.stagger.in > *:nth-child(4){transition-delay:190ms}
+.stagger.in > *:nth-child(5){transition-delay:240ms}
+.stagger.in > *:nth-child(6){transition-delay:290ms}
+.stagger.in > *:nth-child(7){transition-delay:340ms}
+/* 进度条从 0 展开 */
+.bar-fill{transform:scaleX(0);transform-origin:left;transition:transform 1s var(--ease)}
+.in .bar-fill,.bar-fill.in{transform:scaleX(var(--w,1))}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14)}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.26)}
+::-webkit-scrollbar-track{background:transparent}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="contours"></div>
+<div class="scanline"></div>
+<div class="glow" id="glow"></div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="row"><div class="logo"></div><div class="nm">LIFE·OS</div></div>
+      <div class="sub">PERSONAL TERMINAL</div>
+    </div>
+    <div class="search"><span>&gt;_</span><span>检索</span><kbd>⌘K</kbd></div>
+    <nav class="nav">
+      <div class="nav-g">DAILY</div>
+      <div class="nav-i on">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12"/><path d="M2 6h12M6 2v4"/></svg>
+        今日<span class="cd">3</span>
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="2.5" width="11" height="11"/><path d="M5 8.2l2 2 4-4.4"/></svg>
+        任务<span class="cd">3</span>
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="3.5" width="11" height="10"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>
+        日历
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 2"/></svg>
+        习惯<span class="cd">2/5</span>
+      </div>
+
+      <div class="nav-g">RECORD</div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="4" width="12" height="9"/><path d="M2 6.5h12M11 10h1.5"/></svg>
+        记账
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+        日记
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="6" cy="5.5" r="2.4"/><path d="M1.8 13.5c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6"/><path d="M11 3.4a2.2 2.2 0 010 4.2M12.2 10.2c1.3.5 2 1.6 2 3.3"/></svg>
+        联系人<span class="cd">2</span>
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 8h3l1.5-3.5 2.5 7 1.5-3.5h4.5"/></svg>
+        健康
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>
+        监控<span class="cd">3</span>
+      </div>
+
+      <div class="nav-g">GROWTH</div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3.2"/><path d="M8 8l4-4"/></svg>
+        目标
+      </div>
+
+      <div class="nav-g">INSIGHT</div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 13.5V7M6.5 13.5V3M10.5 13.5V9M14 13.5H1.5"/></svg>
+        周报月报
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 2v7.5M4.8 6.6L8 9.8l3.2-3.2M2.5 12.5h11"/></svg>
+        数据备份
+      </div>
+
+      <div class="nav-g">ARCHIVE</div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4.5l6-2.5 6 2.5v7l-6 2.5-6-2.5z"/><path d="M2 4.5l6 2.5 6-2.5M8 7v7"/></svg>
+        知识库<span class="cd">1</span>
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4.5h4.5l1.5 2h6v6.5H2z"/></svg>
+        项目
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 2.5l5.5 3v5l-5.5 3-5.5-3v-5z"/><path d="M2.5 5.5l5.5 3 5.5-3M8 8.5v5"/></svg>
+        线索
+      </div>
+      <div class="nav-i">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 2a4.5 4.5 0 00-2.6 8.2v1.3h5.2v-1.3A4.5 4.5 0 008 2zM6 13.5h4"/></svg>
+        到期提醒
+      </div>
+    </nav>
+    <div class="side-foot"><i></i>LOCAL · SQLite · 15 表</div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="crumb">LIFE·OS <span style="margin:0 8px;color:var(--text-4)">/</span> <b>今日</b></div>
+      <div class="top-r">
+        <span><span class="k">DATE</span><span class="v">2026-12-06</span></span>
+        <i class="vsep"></i>
+        <span><span class="k">WEEK</span><span class="v">W49</span></span>
+        <i class="vsep"></i>
+        <span><span class="k">DOY</span><span class="v">349/365</span></span>
+        <i class="vsep"></i>
+        <span><span class="k">TIME</span><span class="v clock" id="clock">20:58:21</span></span>
+      </div>
+    </header>
+
+    <div class="body" id="body">
+      <div class="head reveal">
+        <div class="ghost">349</div>
+        <div>
+          <div class="eyebrow">SUNDAY · 晚间</div>
+          <h1>晚上好，Elpcoin<em>今天还剩 2 件事</em></h1>
+        </div>
+        <div class="head-r">
+          <div><div class="k">OPEN</div><div class="v">03</div></div>
+          <div><div class="k">DONE</div><div class="v">05</div></div>
+          <div><div class="k">STREAK</div><div class="v">12<span style="font-size:10px;color:var(--text-3)">d</span></div></div>
+        </div>
+      </div>
+
+      <section class="kpis">
+        <div class="kpi reveal">
+          <div class="k">待办<b>01</b></div>
+          <div class="v">3<small>项</small></div>
+          <div class="f">无逾期 <span class="chip g">ON TRACK</span></div>
+        </div>
+        <div class="kpi reveal">
+          <div class="k">今日习惯<b>02</b></div>
+          <div class="v">2<small>/ 5</small></div>
+          <div class="f">连续 12 天 <span class="chip l">+1</span></div>
+        </div>
+        <div class="kpi reveal">
+          <div class="k">本月支出<b>03</b></div>
+          <div class="v">4,286<small>元</small></div>
+          <div class="f">较上月 <span class="chip l">-8.2%</span></div>
+        </div>
+        <div class="kpi reveal">
+          <div class="k">本周运动<b>04</b></div>
+          <div class="v">45<small>/ 150 分</small></div>
+          <div class="f">达成 30% <span class="chip y">3 天</span></div>
+        </div>
+      </section>
+
+      <div class="cols">
+        <div class="col">
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">01</span><h2>今日待办</h2><span class="cnt">3 / 8</span><span class="more">全部 »</span></div>
+            <div class="stagger">
+              <div class="task"><i class="cb"></i><span class="t">给公众号备 3 篇选题</span><span class="fl"><span class="pri l"><i></i>低</span><span class="chip">工作</span></span></div>
+              <div class="task"><i class="cb"></i><span class="t">整理衣柜，捐掉两袋旧衣服</span><span class="fl"><span class="pri l"><i></i>低</span><span class="chip">生活</span></span></div>
+              <div class="task"><i class="cb"></i><span class="t">把工位第二块显示器支架装上</span><span class="fl"><span class="pri l"><i></i>低</span><span class="chip">生活</span></span></div>
+              <div class="task done"><i class="cb done"></i><span class="t">复盘本周，完成周报</span><span class="fl"><span class="pri n"><i></i>中</span><span class="chip">学习</span></span></div>
+              <div class="task done"><i class="cb done"></i><span class="t">交房租水电</span><span class="fl"><span class="pri h"><i></i>高</span><span class="chip">生活</span></span></div>
+            </div>
+          </section>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">02</span><h2>习惯打卡</h2><span class="cnt">2 / 5</span><span class="more">管理 »</span></div>
+            <div class="habits">
+              <div class="habit ok"><div class="top"><span class="em">📖</span><span class="n">每日阅读</span></div><div class="st"><b>21</b><span>天连续</span></div><div class="tr"><i class="bar-fill" style="--w:1;width:100%"></i></div></div>
+              <div class="habit ok"><div class="top"><span class="em">🏃</span><span class="n">晨跑 3 公里</span></div><div class="st"><b>12</b><span>天连续</span></div><div class="tr"><i class="bar-fill" style="--w:1;width:100%"></i></div></div>
+              <div class="habit"><div class="top"><span class="em">🧘</span><span class="n">冥想 10 分钟</span></div><div class="st"><b>0</b><span>待打卡</span></div><div class="tr"><i class="bar-fill" style="--w:0;width:100%"></i></div></div>
+              <div class="habit"><div class="top"><span class="em">💧</span><span class="n">喝够 2 升水</span></div><div class="st"><b>5</b><span>天连续</span></div><div class="tr"><i class="bar-fill" style="--w:.62;width:100%"></i></div></div>
+              <div class="habit"><div class="top"><span class="em">🗓️</span><span class="n">每周复盘</span></div><div class="st"><b>0</b><span>/ 1 本周</span></div><div class="tr"><i class="bar-fill" style="--w:0;width:100%"></i></div></div>
+              <div class="habit"><div class="top"><span class="em">✍️</span><span class="n">写日记</span></div><div class="st"><b>8</b><span>天连续</span></div><div class="tr"><i class="bar-fill" style="--w:.78;width:100%"></i></div></div>
+            </div>
+          </section>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">03</span><h2>目标进度</h2><span class="cnt">4 ACTIVE</span><span class="more">全部 »</span></div>
+            <div class="stagger">
+              <div class="goal"><div class="r1"><span class="nm">ACP 云计算认证<em>T-41d</em></span><span class="pc">68%</span></div><div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></div></div>
+              <div class="goal"><div class="r1"><span class="nm">读 24 本书<em>17/24</em></span><span class="pc">71%</span></div><div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></div></div>
+              <div class="goal"><div class="r1"><span class="nm">体重降到 68kg<em>72.4→68</em></span><span class="pc">44%</span></div><div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              <div class="goal"><div class="r1"><span class="nm">LifeOS 上线开源<em>12/20</em></span><span class="pc">60%</span></div><div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></div></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col">
+          <div class="notice reveal">
+            <i class="dm"></i>
+            <div class="tx"><div class="nm">lifeos.dev 域名 4 天后到期</div><div class="sb">逾期将导致解析中断与域名被释放</div></div>
+            <span class="rt">T-4d</span>
+          </div>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">04</span><h2>本月收支</h2><span class="cnt">2026-12</span><span class="more">明细 »</span></div>
+            <div class="money">
+              <div><div class="k">收入</div><div class="v">¥18,500</div></div>
+              <div><div class="k">支出</div><div class="v">¥4,286</div></div>
+              <div><div class="k">结余</div><div class="v">¥14,214</div></div>
+            </div>
+            <div class="cats">
+              <div class="cat"><span class="nm">居住</span><span class="tr"><i class="bar-fill" style="--w:1;width:100%"></i></span><span class="am">¥2,200</span><span class="pc">51%</span></div>
+              <div class="cat"><span class="nm">餐饮</span><span class="tr"><i class="bar-fill" style="--w:.44;width:100%"></i></span><span class="am">¥968</span><span class="pc">23%</span></div>
+              <div class="cat"><span class="nm">学习</span><span class="tr"><i class="bar-fill" style="--w:.29;width:100%"></i></span><span class="am">¥640</span><span class="pc">15%</span></div>
+              <div class="cat"><span class="nm">交通</span><span class="tr"><i class="bar-fill" style="--w:.14;width:100%"></i></span><span class="am">¥312</span><span class="pc">7%</span></div>
+              <div class="cat"><span class="nm">其他</span><span class="tr"><i class="bar-fill" style="--w:.08;width:100%"></i></span><span class="am">¥166</span><span class="pc">4%</span></div>
+            </div>
+          </section>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">05</span><h2>需要你行动</h2><span class="cnt">4</span></div>
+            <div class="stagger">
+              <div class="al"><span class="ix">01</span><div class="tx"><div class="nm">老王 · 生日</div><div class="sb">朋友 · 12-12</div></div><span class="rt" style="color:var(--orange)">T-6d</span></div>
+              <div class="al"><span class="ix">02</span><div class="tx"><div class="nm">老王 · 47 天没联系</div><div class="sb">期望每 30 天</div></div><span class="rt" style="color:var(--orange)">逾期</span></div>
+              <div class="al"><span class="ix">03</span><div class="tx"><div class="nm">4TB 硬盘已达目标价</div><div class="sb">519 / 目标 500 元/TB</div></div><span class="chip o">买入</span></div>
+              <div class="al"><span class="ix">04</span><div class="tx"><div class="nm">1 篇笔记待沉淀</div><div class="sb">知识库收件箱</div></div><span class="rt" style="color:var(--text-3)">收件箱</span></div>
+            </div>
+          </section>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">06</span><h2>监控信号</h2><span class="cnt">3 ACTIVE</span><span class="more">监控 »</span></div>
+            <div class="stagger">
+              <div class="al"><span class="ix">01</span><div class="tx"><div class="nm">4TB 机械硬盘</div><div class="sb">519 / 目标 500</div></div>
+                <svg class="spark" viewBox="0 0 48 14" fill="none"><polyline points="0,12 8,10 16,11 24,7 32,8 40,4 48,2" stroke="var(--yellow)" stroke-width="1.2"/></svg><span class="chip o">买入</span></div>
+              <div class="al"><span class="ix">02</span><div class="tx"><div class="nm">黄金现货</div><div class="sb">618 / 目标 600</div></div>
+                <svg class="spark" viewBox="0 0 48 14" fill="none"><polyline points="0,7 8,8 16,6 24,7 32,6 40,7 48,6" stroke="var(--text-3)" stroke-width="1.2"/></svg><span class="chip">观望</span></div>
+              <div class="al"><span class="ix">03</span><div class="tx"><div class="nm">美元汇率</div><div class="sb">7.12 / 目标 7.00</div></div>
+                <svg class="spark" viewBox="0 0 48 14" fill="none"><polyline points="0,11 8,9 16,10 24,6 32,7 40,3 48,2" stroke="var(--text-3)" stroke-width="1.2"/></svg><span class="chip">偏高</span></div>
+            </div>
+          </section>
+
+          <section class="panel reveal">
+            <div class="p-h"><span class="no">07</span><h2>项目下一步</h2><span class="cnt">2 ACTIVE</span></div>
+            <div class="stagger">
+              <div class="al"><span class="ix">01</span><div class="tx"><div class="nm">LifeOS 迭代</div><div class="sb">补齐前端页面并提交</div></div><span class="rt" style="color:var(--text-3)">3 任务</span></div>
+              <div class="al"><span class="ix">02</span><div class="tx"><div class="nm">个人作品集站</div><div class="sb">先定三个案例</div></div><span class="rt" style="color:var(--text-3)">想法</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="status">
+      <span>LOCAL-FIRST</span>
+      <span>DB <b>dev.db</b> · 15 表</span>
+      <span>BACKUP <b>03:00 OK</b></span>
+      <span class="sp">⌘K 检索 · 单用户免登录</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+/* ── 光标追光 ── */
+const glow = document.getElementById('glow');
+window.addEventListener('pointermove', (e) => {
+  glow.style.setProperty('--mx', e.clientX + 'px');
+  glow.style.setProperty('--my', e.clientY + 'px');
+}, { passive: true });
+
+/* ── 滚动出现：IntersectionObserver ── */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    const el = en.target;
+    el.classList.add('in');
+    // 面板内的依次延迟条目与进度条
+    el.querySelectorAll('.stagger').forEach((s) => s.classList.add('in'));
+    el.querySelectorAll('.bar-fill').forEach((b) => b.classList.add('in'));
+    io.unobserve(el);
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+document.querySelectorAll('.reveal').forEach((el, i) => {
+  el.style.transitionDelay = (i % 6) * 55 + 'ms';
+  io.observe(el);
+});
+
+/* ── 实时时钟 ── */
+const clock = document.getElementById('clock');
+const tick = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  clock.textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+tick(); setInterval(tick, 1000);
+
+/* ── 任务勾选：状态变化 + 进度重算 ── */
+document.querySelectorAll('.task').forEach((row) => {
+  const cb = row.querySelector('.cb');
+  cb.addEventListener('click', () => {
+    cb.classList.toggle('done');
+    row.classList.toggle('done');
+  });
+});
+
+/* ── 习惯打卡：点击后进度条展开 ── */
+document.querySelectorAll('.habit').forEach((h) => {
+  h.addEventListener('click', () => {
+    const wasOk = h.classList.toggle('ok');
+    const bar = h.querySelector('.bar-fill');
+    if (bar) bar.style.setProperty('--w', wasOk ? '1' : '0');
+  });
+});
+
+/* ── 导航切换：选中态 ── */
+document.querySelectorAll('.nav-i').forEach((item) => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-i.on').forEach((n) => n.classList.remove('on'));
+    item.classList.add('on');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+/**
+ * 动效层：入场、依次延迟、状态变化
+ * 统一时长与缓动来自 tokens.css；所有动效都可用 prefers-reduced-motion 关闭。
+ */
+
+/* ══════════ 入场：模块折叠展开 ══════════ */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px) scaleY(0.96);
+  transform-origin: top center;
+  transition:
+    opacity var(--t-reveal) var(--ease),
+    transform var(--t-reveal) var(--ease);
+  transition-delay: var(--delay, 0ms);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* KPI 上浮 */
+.kpi.reveal {
+  transform: translateY(16px);
+}
+.kpi.reveal.is-in {
+  transform: none;
+}
+
+/* ══════════ 依次延迟入场 ══════════ */
+.stagger > * {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
+    opacity var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease);
+}
+.stagger.is-in > * {
+  opacity: 1;
+  transform: none;
+}
+.stagger.is-in > *:nth-child(1) {
+  transition-delay: 40ms;
+}
+.stagger.is-in > *:nth-child(2) {
+  transition-delay: 90ms;
+}
+.stagger.is-in > *:nth-child(3) {
+  transition-delay: 140ms;
+}
+.stagger.is-in > *:nth-child(4) {
+  transition-delay: 190ms;
+}
+.stagger.is-in > *:nth-child(5) {
+  transition-delay: 240ms;
+}
+.stagger.is-in > *:nth-child(6) {
+  transition-delay: 290ms;
+}
+.stagger.is-in > *:nth-child(7) {
+  transition-delay: 340ms;
+}
+.stagger.is-in > *:nth-child(8) {
+  transition-delay: 390ms;
+}
+.stagger.is-in > *:nth-child(n + 9) {
+  transition-delay: 440ms;
+}
+
+/* 进度条从 0 展开（配合 .bar-fill 的 --w） */
+.bar-fill.is-ready {
+  transform: scaleX(var(--w, 0));
+}
+
+/* ══════════ 状态变化 ══════════ */
+/* 数值变化时轻微提亮 */
+.flash {
+  animation: fx-flash var(--t-slow) var(--ease);
+}
+@keyframes fx-flash {
+  0% {
+    color: var(--yellow);
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* 列表项移除 */
+.row.is-leaving {
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    opacity var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease);
+}
+
+/* 面板切换：旧内容淡出，新内容折叠展开 */
+.view-enter {
+  animation: view-enter var(--t-reveal) var(--ease);
+}
+@keyframes view-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scaleY(0.97);
+    transform-origin: top center;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 抽屉 / 弹窗内容入场 */
+.modal-enter {
+  animation: modal-enter var(--t-base) var(--ease);
+}
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ══════════ 悬停 / 按压反馈（至少改变两项） ══════════ */
+.press {
+  transition: transform var(--t-fast) var(--ease-snap);
+}
+.press:active {
+  transform: scale(0.96);
+}
+
+/* 链接尾部 chevron 位移 */
+.more-arrow {
+  display: inline-block;
+  transition: transform var(--t-fast) var(--ease);
+}
+.more-arrow:hover,
+*:hover > .more-arrow {
+  transform: translateX(3px);
+}

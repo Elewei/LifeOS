@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, DatePicker, Empty, Input, Popconfirm, Segmented, Skeleton, Typography } from "antd";
-import { DeleteOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
+import { App, DatePicker, Input, Popconfirm } from "antd";
+import { DeleteOutlined } from "@ant-design/icons";
 import { MOODS, MOOD_EMOJI, MOOD_LABEL, type Mood } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { prettyDay } from "../lib/format";
 import type { DiaryEntry } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, EmptyState, Loading, Panel } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface DraftState {
-  id: number | null; // null = 新建
+  id: number | null;
   day: dayjs.Dayjs;
   mood: Mood | undefined;
   heading: string;
@@ -25,11 +27,9 @@ export function DiaryPage() {
   const [monthFilter, setMonthFilter] = useState<string>("all");
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT());
   const [dirty, setDirty] = useState(false);
+  const list = useStagger<HTMLDivElement>();
 
-  const entries = useQuery({
-    queryKey: ["diary"],
-    queryFn: () => api.get<DiaryEntry[]>("/diary"),
-  });
+  const entries = useQuery({ queryKey: ["diary"], queryFn: () => api.get<DiaryEntry[]>("/diary") });
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["diary"] });
@@ -63,7 +63,6 @@ export function DiaryPage() {
     },
   });
 
-  /** 点列表载入；新建时若当天已有空草稿就复用 */
   const loadEntry = (e: DiaryEntry) => {
     setDraft({ id: e.id, day: dayjs(e.day), mood: e.mood ?? undefined, heading: e.heading ?? "", body: e.body });
     setDirty(false);
@@ -74,7 +73,6 @@ export function DiaryPage() {
     setDirty(true);
   };
 
-  // 打开页面时选中最新一篇
   useEffect(() => {
     if (!entries.isLoading && (entries.data ?? []).length > 0 && !dirty && draft.id === null && !draft.body) {
       loadEntry((entries.data ?? [])[0] as DiaryEntry);
@@ -87,13 +85,13 @@ export function DiaryPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="DIARY"
         title="日记"
-        description="写给未来某天的自己"
-        extra={
+        desc="写给未来某天的自己"
+        actions={
           <Button
-            type="primary"
-            icon={<PlusOutlined />}
+            variant="primary"
             onClick={() => {
               setDraft(EMPTY_DRAFT());
               setDirty(false);
@@ -104,75 +102,71 @@ export function DiaryPage() {
         }
       />
 
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+      <div className="cols" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)" }}>
         {/* 左：列表 */}
-        <section className="card-modern overflow-hidden xl:col-span-1">
-          <header className="flex items-center justify-between px-4 pt-4">
-            <Typography.Text strong className="text-[15px]">
-              {visible.length} 篇
-            </Typography.Text>
-            <Segmented
-              size="small"
-              value={monthFilter}
-              onChange={(v) => setMonthFilter(v as string)}
-              options={[{ label: "全部", value: "all" }, ...months.map((m) => ({ label: m.slice(5) + "月", value: m }))]}
-            />
-          </header>
-          {entries.isLoading ? (
-            <div className="space-y-3 p-4">
-              <Skeleton active paragraph={{ rows: 2 }} />
-              <Skeleton active paragraph={{ rows: 2 }} />
-            </div>
-          ) : visible.length === 0 ? (
-            <Empty className="py-12" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有日记" />
-          ) : (
-            <ul className="max-h-[62vh] overflow-auto divide-y divide-black/5 px-2 py-2 dark:divide-white/5">
-              {visible.map((e) => (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    onClick={() => loadEntry(e)}
-                    className={`w-full rounded-xl px-3 py-3 text-left transition hover:bg-black/[0.03] dark:hover:bg-white/[0.04] ${
-                      draft.id === e.id ? "bg-[rgba(16,185,129,0.08)]" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 text-[13px]">
-                      <span>{e.mood ? MOOD_EMOJI[e.mood as Mood] : "📝"}</span>
-                      <Typography.Text strong className="truncate">
-                        {e.heading || "无题"}
-                      </Typography.Text>
-                      <Typography.Text type="secondary" className="ml-auto shrink-0 text-xs">
-                        {prettyDay(e.day)}
-                      </Typography.Text>
-                    </div>
-                    <Typography.Paragraph type="secondary" className="!mb-0 mt-1 text-xs" ellipsis={{ rows: 2 }}>
-                      {e.body}
-                    </Typography.Paragraph>
-                  </button>
-                </li>
+        <Panel no="01" title="日记" count={`${visible.length} 篇`}>
+          <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>
+            <div className="seg-ctl" style={{ flexWrap: "wrap" }}>
+              <button type="button" className={monthFilter === "all" ? "on" : undefined} onClick={() => setMonthFilter("all")}>
+                全部
+              </button>
+              {months.map((m) => (
+                <button key={m} type="button" className={monthFilter === m ? "on" : undefined} onClick={() => setMonthFilter(m)}>
+                  {m.slice(5)}月
+                </button>
               ))}
-            </ul>
+            </div>
+          </div>
+          {entries.isLoading ? (
+            <Loading label="LOADING" />
+          ) : visible.length === 0 ? (
+            <EmptyState code="NO ENTRIES">还没有日记</EmptyState>
+          ) : (
+            <div ref={list.ref} className={list.className} style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}>
+              {visible.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => loadEntry(e)}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "11px 14px",
+                    border: 0,
+                    borderBottom: "1px solid var(--line)",
+                    borderLeft: draft.id === e.id ? "var(--strong) solid var(--yellow)" : "var(--strong) solid transparent",
+                    background: draft.id === e.id ? "var(--yellow-bg)" : "transparent",
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    color: "inherit",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "var(--fs-md)" }}>
+                    <span>{e.mood ? MOOD_EMOJI[e.mood as Mood] : "📝"}</span>
+                    <span className="row-title" style={{ fontWeight: 500 }}>
+                      {e.heading || "无题"}
+                    </span>
+                    <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)", flexShrink: 0 }}>
+                      {prettyDay(e.day)}
+                    </span>
+                  </div>
+                  <div className="row-sub" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", whiteSpace: "normal" }}>
+                    {e.body}
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
-        </section>
+        </Panel>
 
         {/* 右：写作台 */}
-        <section className="card-modern flex min-h-[60vh] flex-col p-5 xl:col-span-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <DatePicker
-              value={draft.day}
-              allowClear={false}
-              onChange={(d) => d && patchDraft({ day: d })}
-              style={{ width: 150 }}
-            />
-            <Segmented
-              value={draft.mood ?? ""}
-              onChange={(v) => patchDraft({ mood: (v as Mood) || undefined })}
-              options={[
-                { label: "无", value: "" },
-                ...MOODS.map((m) => ({ label: `${MOOD_EMOJI[m]} ${MOOD_LABEL[m]}`, value: m })),
-              ]}
-            />
-            <div className="ml-auto flex items-center gap-2">
+        <section className="panel" style={{ display: "flex", flexDirection: "column", minHeight: "60vh" }}>
+          <div className="panel-head">
+            <span className="panel-no">02</span>
+            <h2 className="panel-title">{draft.id ? "编辑" : "新日记"}</h2>
+            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <DatePicker value={draft.day} allowClear={false} onChange={(d) => d && patchDraft({ day: d })} style={{ width: 140 }} />
               {draft.id && (
                 <Popconfirm
                   title="删除这篇日记？"
@@ -181,16 +175,12 @@ export function DiaryPage() {
                   okButtonProps={{ danger: true }}
                   onConfirm={() => draft.id && removeEntry.mutate(draft.id)}
                 >
-                  <Button danger icon={<DeleteOutlined />}>
-                    删除
-                  </Button>
+                  <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
                 </Popconfirm>
               )}
               <Button
-                type="primary"
-                icon={<SaveOutlined />}
-                disabled={!dirty && draft.id !== null}
-                loading={saveEntry.isPending}
+                variant="primary"
+                disabled={(!dirty && draft.id !== null) || saveEntry.isPending}
                 onClick={() => {
                   if (!draft.body.trim()) {
                     void message.warning("正文还空着呢");
@@ -204,25 +194,39 @@ export function DiaryPage() {
             </div>
           </div>
 
-          <Input
-            variant="borderless"
-            placeholder="标题（可留空）"
-            className="!mt-4 !px-0 !text-[18px] !font-semibold"
-            maxLength={120}
-            value={draft.heading}
-            onChange={(e) => patchDraft({ heading: e.target.value })}
-          />
-          <Input.TextArea
-            variant="borderless"
-            placeholder="今天过得怎么样？把值得留住的部分写下来……"
-            className="!mt-2 flex-1 !px-0 !text-[14px] !leading-7"
-            autoSize={{ minRows: 14 }}
-            maxLength={20000}
-            value={draft.body}
-            onChange={(e) => patchDraft({ body: e.target.value })}
-          />
-          <div className="mt-2 text-right text-xs text-neutral-400">
-            {draft.body.length} 字 {dirty ? "· 未保存" : draft.id ? "· 已保存" : "· 新日记"}
+          <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>
+            <div className="seg-ctl" style={{ flexWrap: "wrap" }}>
+              <button type="button" className={!draft.mood ? "on" : undefined} onClick={() => patchDraft({ mood: undefined })}>
+                无
+              </button>
+              {MOODS.map((m) => (
+                <button key={m} type="button" className={draft.mood === m ? "on" : undefined} onClick={() => patchDraft({ mood: m })}>
+                  {MOOD_EMOJI[m]} {MOOD_LABEL[m]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "14px 16px" }}>
+            <input
+              className="input input--borderless"
+              placeholder="标题（可留空）"
+              value={draft.heading}
+              onChange={(e) => patchDraft({ heading: e.target.value })}
+              style={{ fontSize: "var(--fs-xl)", fontWeight: 500 }}
+              maxLength={120}
+            />
+            <textarea
+              className="textarea input--borderless"
+              placeholder="今天过得怎么样？把值得留住的部分写下来……"
+              value={draft.body}
+              onChange={(e) => patchDraft({ body: e.target.value })}
+              style={{ flex: 1, minHeight: 300, marginTop: 8, lineHeight: 1.8, fontSize: "var(--fs-md)" }}
+              maxLength={20000}
+            />
+            <div className="mono" style={{ marginTop: 10, textAlign: "right", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+              {draft.body.length} 字 {dirty ? "· 未保存" : draft.id ? "· 已保存" : "· 新日记"}
+            </div>
           </div>
         </section>
       </div>

@@ -1,30 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Segmented,
-  Select,
-  Skeleton,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
-import { DeleteOutlined, EditOutlined, PhoneOutlined, PlusOutlined } from "@ant-design/icons";
+import { App, Form, Input, InputNumber, Modal, Popconfirm, Select } from "antd";
+import { DeleteOutlined, EditOutlined, PhoneOutlined } from "@ant-design/icons";
 import { api } from "../lib/api";
 import type { Lead, LeadStatus, Project } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Chip, EmptyState, Loading, Panel, Row } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
-const STATUS_META: Record<LeadStatus, { label: string; color: string }> = {
-  open: { label: "跟进中", color: "blue" },
-  won: { label: "已成交", color: "green" },
-  lost: { label: "已关闭", color: "default" },
+const STATUS_META: Record<LeadStatus, { label: string; tone: "yellow" | "green" | "default" }> = {
+  open: { label: "跟进中", tone: "yellow" },
+  won: { label: "已成交", tone: "green" },
+  lost: { label: "已关闭", tone: "default" },
 };
 
 interface LeadFormValues {
@@ -45,6 +32,7 @@ export function LeadsPage() {
   const [editing, setEditing] = useState<Lead | null>(null);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<LeadFormValues>();
+  const list = useStagger<HTMLDivElement>();
 
   const leads = useQuery({ queryKey: ["leads"], queryFn: () => api.get<Lead[]>("/leads") });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
@@ -100,8 +88,14 @@ export function LeadsPage() {
     } else {
       setCreating(true);
       form.setFieldsValue({
-        name: "", source: undefined, projectId: undefined, lastTouchDay: undefined,
-        nextAction: undefined, amount: undefined, status: "open", note: undefined,
+        name: "",
+        source: undefined,
+        projectId: undefined,
+        lastTouchDay: undefined,
+        nextAction: undefined,
+        amount: undefined,
+        status: "open",
+        note: undefined,
       });
     }
   };
@@ -113,105 +107,88 @@ export function LeadsPage() {
   };
 
   const rows = (leads.data ?? []).filter((l) => filter === "all" || l.status === filter);
+  const totalAmount = rows.reduce((s, l) => s + (l.amountYuan ?? 0), 0);
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="LEADS"
         title="线索跟进"
-        description="谁、跟哪个项目有关、下次做什么、涉及多少钱"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-            新增线索
-          </Button>
-        }
+        desc="谁、跟哪个项目有关、下次做什么、涉及多少钱"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>新增线索</Button>}
       />
 
-      <div className="mt-3">
-        <Segmented
-          value={filter}
-          onChange={(v) => setFilter(v as "all" | LeadStatus)}
-          options={[
-            { label: "全部", value: "all" },
-            { label: "跟进中", value: "open" },
-            { label: "已成交", value: "won" },
-            { label: "已关闭", value: "lost" },
-          ]}
-        />
+      <div className="filter-bar">
+        <div className="seg-ctl">
+          <button type="button" className={filter === "all" ? "on" : undefined} onClick={() => setFilter("all")}>
+            全部
+          </button>
+          {(Object.keys(STATUS_META) as LeadStatus[]).map((s) => (
+            <button key={s} type="button" className={filter === s ? "on" : undefined} onClick={() => setFilter(s)}>
+              {STATUS_META[s].label}
+            </button>
+          ))}
+        </div>
+        <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+          {rows.length} 条 · 合计 ¥{totalAmount.toLocaleString("zh-CN")}
+        </span>
       </div>
 
-      <div className="card-modern mt-4 p-2">
+      <Panel no="01" title="线索" count={`${rows.length} 条`}>
         {leads.isLoading ? (
-          <div className="p-4"><Skeleton active paragraph={{ rows: 6 }} /></div>
+          <Loading label="LOADING LEADS" />
         ) : rows.length === 0 ? (
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有线索" />
+          <EmptyState code="NO LEADS">还没有线索</EmptyState>
         ) : (
-          <Table<Lead>
-            rowKey="id"
-            dataSource={rows}
-            pagination={false}
-            size="middle"
-            columns={[
-              {
-                title: "谁",
-                dataIndex: "name",
-                render: (v: string, r) => (
-                  <div>
-                    <div className="text-[13px] font-medium">{v}</div>
-                    {r.source && <div className="text-[11px] text-neutral-400">{r.source}</div>}
-                  </div>
-                ),
-              },
-              {
-                title: "关联项目",
-                dataIndex: "projectName",
-                width: 150,
-                render: (v: string | null) => v ?? <Typography.Text type="secondary">—</Typography.Text>,
-              },
-              {
-                title: "最近跟进",
-                dataIndex: "lastTouchDay",
-                width: 120,
-                render: (v: string | null) => v ?? <Typography.Text type="secondary">未跟进</Typography.Text>,
-              },
-              {
-                title: "下次动作",
-                dataIndex: "nextAction",
-                ellipsis: true,
-                render: (v: string | null) => v ?? <Typography.Text type="secondary">—</Typography.Text>,
-              },
-              {
-                title: "金额",
-                dataIndex: "amountYuan",
-                width: 110,
-                align: "right",
-                render: (v: number | null) =>
-                  v != null ? <span className="tabular-nums">¥{v.toFixed(2)}</span> : <Typography.Text type="secondary">—</Typography.Text>,
-              },
-              {
-                title: "状态",
-                dataIndex: "status",
-                width: 90,
-                render: (v: LeadStatus) => <Tag color={STATUS_META[v].color} className="!m-0">{STATUS_META[v].label}</Tag>,
-              },
-              {
-                title: "",
-                width: 150,
-                render: (_v, r) => (
-                  <div className="flex items-center gap-1">
-                    <Button size="small" type="text" icon={<PhoneOutlined />} onClick={() => touch.mutate(r.id)}>
-                      跟进
-                    </Button>
-                    <Button size="small" type="text" icon={<EditOutlined />} onClick={() => openEditor(r)} aria-label="编辑" />
-                    <Popconfirm title="删除这条线索？" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate(r.id)}>
-                      <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="删除" />
-                    </Popconfirm>
-                  </div>
-                ),
-              },
-            ]}
-          />
+          <div ref={list.ref} className={list.className}>
+            {rows.map((l) => {
+              const meta = STATUS_META[l.status];
+              return (
+                <Row
+                  key={l.id}
+                  title={l.name}
+                  sub={[
+                    l.source ? `来自 ${l.source}` : null,
+                    l.projectName ? `项目 ${l.projectName}` : null,
+                    l.lastTouchDay ? `最近跟进 ${l.lastTouchDay}` : "还没跟进过",
+                    l.nextAction ? `下次：${l.nextAction}` : null,
+                    l.note,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  right={
+                    <span className="row-fields">
+                      {l.amountYuan != null && (
+                        <span className="mono" style={{ fontSize: "var(--fs-md)", color: "var(--text)" }}>
+                          ¥{l.amountYuan.toLocaleString("zh-CN")}
+                        </span>
+                      )}
+                      <Chip tone={meta.tone === "default" ? "default" : meta.tone}>{meta.label}</Chip>
+                      <Button
+                        variant="ghost"
+                        onClick={() => touch.mutate(l.id)}
+                        icon={<PhoneOutlined style={{ fontSize: 11 }} />}
+                      >
+                        记跟进
+                      </Button>
+                      <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(l)} icon={<EditOutlined />} />
+                      <Popconfirm
+                        title="删除这条线索？"
+                        okText="删除"
+                        cancelText="取消"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => remove.mutate(l.id)}
+                      >
+                        <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </span>
+                  }
+                />
+              );
+            })}
+          </div>
         )}
-      </div>
+      </Panel>
 
       <Modal
         title={editing ? "编辑线索" : "新增线索"}
@@ -226,46 +203,40 @@ export function LeadsPage() {
         destroyOnHidden
         confirmLoading={create.isPending || update.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <div className="grid grid-cols-2 gap-x-3">
-            <Form.Item name="name" label="对方是谁" rules={[{ required: true, message: "不能为空" }]}>
-              <Input placeholder="客户 / 联系人 / 渠道名" maxLength={120} />
+            <Form.Item name="name" label="谁" rules={[{ required: true, message: "名称不能为空" }]}>
+              <Input placeholder="客户 / 合作方" maxLength={120} />
             </Form.Item>
             <Form.Item name="source" label="来自哪里">
-              <Input placeholder="朋友介绍 / 官网表单 / 社群" maxLength={120} />
+              <Input placeholder="朋友介绍 / 官网…" maxLength={120} />
             </Form.Item>
           </div>
           <div className="grid grid-cols-2 gap-x-3">
             <Form.Item name="projectId" label="关联项目（可选）">
               <Select
                 allowClear
-                placeholder="选择项目"
-                options={(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+                placeholder="选一个项目"
+                options={(projects.data ?? []).map((p) => ({ label: p.name, value: p.id }))}
               />
             </Form.Item>
-            <Form.Item name="amount" label="涉及金额（元，可选）">
-              <InputNumber min={0.01} max={10000000} style={{ width: "100%" }} placeholder="0.00" />
+            <Form.Item name="amount" label="涉及金额（元）">
+              <InputNumber min={0} max={10000000} style={{ width: "100%" }} placeholder="可选" />
             </Form.Item>
           </div>
           <div className="grid grid-cols-2 gap-x-3">
-            <Form.Item name="lastTouchDay" label="最近跟进日">
+            <Form.Item name="lastTouchDay" label="最近跟进">
               <Input placeholder="YYYY-MM-DD" maxLength={10} />
             </Form.Item>
             <Form.Item name="status" label="状态">
-              <Select
-                options={[
-                  { value: "open", label: "跟进中" },
-                  { value: "won", label: "已成交" },
-                  { value: "lost", label: "已关闭" },
-                ]}
-              />
+              <Select options={(Object.keys(STATUS_META) as LeadStatus[]).map((s) => ({ value: s, label: STATUS_META[s].label }))} />
             </Form.Item>
           </div>
           <Form.Item name="nextAction" label="下次动作">
-            <Input placeholder="比如：周三前发报价单" maxLength={200} />
+            <Input placeholder="发方案 / 约见面…" maxLength={200} />
           </Form.Item>
           <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} maxLength={500} placeholder="需求要点、顾虑…（可选）" />
+            <Input.TextArea rows={2} maxLength={500} placeholder="可选" />
           </Form.Item>
         </Form>
       </Modal>

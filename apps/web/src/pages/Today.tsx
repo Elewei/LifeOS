@@ -1,23 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, Empty, Progress, Spin, Tag, Typography } from "antd";
-import {
-  ArrowRightOutlined,
-  BellOutlined,
-  BookOutlined,
-  CheckSquareOutlined,
-  FileTextOutlined,
-  FireOutlined,
-  FolderOutlined,
-  HeartOutlined,
-  TeamOutlined,
-  WalletOutlined,
-} from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
-import { MOOD_EMOJI, type Mood } from "@lifeos/shared";
+import { localDay } from "@lifeos/shared";
 import { api } from "../lib/api";
-import { money, prettyDay, todayStr, yuan } from "../lib/format";
+import { money, yuan } from "../lib/format";
 import type { OverviewToday } from "../lib/types";
-import { StatCard } from "../components/StatCard";
+import {
+  Bar,
+  Check,
+  Chip,
+  EmptyState,
+  Fields,
+  Field,
+  Kpi,
+  Loading,
+  Notice,
+  Panel,
+  Priority,
+  Row,
+  SegBar,
+  segFilled,
+} from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+
+/** 两个 YYYY-MM-DD 之间的天数差（to - from） */
+function dayDiff(from: string, to: string): number {
+  const a = new Date(`${from}T00:00:00`).getTime();
+  const b = new Date(`${to}T00:00:00`).getTime();
+  return Math.round((b - a) / 86400_000);
+}
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -27,6 +37,8 @@ function greeting(): string {
   if (h < 18) return "下午好";
   return "晚上好";
 }
+
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 export function TodayPage() {
   const navigate = useNavigate();
@@ -46,447 +58,361 @@ export function TodayPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["overview"] }),
   });
 
-  if (isLoading || !data) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Spin size="large" />
-      </div>
-    );
+  const taskList = useStagger<HTMLDivElement>();
+  const habitList = useStagger<HTMLDivElement>();
+
+  if (isLoading || !data) return <Loading label="LOADING OVERVIEW" />;
+
+  const today = localDay();
+  const now = new Date();
+  const openCount = data.tasks.topOpen.length;
+  const habitDone = data.habits.items.filter((h) => h.checkedToday).length;
+  const exercisePct = data.health.weekExerciseGoal
+    ? Math.min(100, Math.round((data.health.weekExerciseMinutes / data.health.weekExerciseGoal) * 100))
+    : 0;
+
+  // 需要你行动：生日 + 逾期联系 + 待沉淀笔记
+  const actions: { id: string; title: string; sub: string; right: string; onClick: () => void }[] = [];
+  for (const b of data.contacts.birthdays.slice(0, 3)) {
+    actions.push({
+      id: `b-${b.id}`,
+      title: `${b.name} · 生日`,
+      sub: "联系人",
+      right: b.daysLeft === 0 ? "今天" : `T-${b.daysLeft}d`,
+      onClick: () => navigate("/contacts"),
+    });
+  }
+  for (const o of data.contacts.overdue.slice(0, 3)) {
+    actions.push({
+      id: `o-${o.id}`,
+      title: `${o.name} · 该联系了`,
+      sub: o.daysSinceContact == null ? "从未联系" : `${o.daysSinceContact} 天没联系`,
+      right: "逾期",
+      onClick: () => navigate("/contacts"),
+    });
+  }
+  if (data.lifeos.inboxNotes > 0) {
+    actions.push({
+      id: "inbox",
+      title: `${data.lifeos.inboxNotes} 篇笔记待沉淀`,
+      sub: "知识库收件箱",
+      right: "收件箱",
+      onClick: () => navigate("/notes"),
+    });
   }
 
-  const today = todayStr();
-  const habitAccent = "#10b981";
-  const ledgerAccent = "#f59e0b";
+  const doy = dayDiff(`${now.getFullYear()}-01-01`, today) + 1;
+  // 最近一条到期提醒（通知菱形只给真正不可逆的事）
+  const urgentRenewal = data.lifeos.renewalsExpiring[0];
 
   return (
-    <div className="pb-2">
-      {/* 问候区 */}
-      <div className="page-header">
+    <div>
+      <div className="page-head">
+        <div className="ghost-num" style={{ right: 0, top: -18, fontSize: 150 }} aria-hidden="true">
+          {String(doy).padStart(3, "0")}
+        </div>
         <div>
-          <Typography.Title level={3} style={{ marginBottom: 2 }}>
-            {greeting()}
-          </Typography.Title>
-          <Typography.Text type="secondary">今天是 {prettyDay(today)}，把日子过成喜欢的样子。</Typography.Text>
+          <div className="page-eyebrow">
+            {WEEKDAYS[now.getDay()]} · {now.getHours() < 11 ? "上午" : now.getHours() < 18 ? "下午" : "晚间"}
+          </div>
+          <h1 className="page-title">
+            {greeting()}，Elpcoin<em>{openCount > 0 ? `今天还剩 ${openCount} 件事` : "今天的事都做完了"}</em>
+          </h1>
         </div>
-        <Typography.Text type="secondary" className="text-xs">
-          LifeOS · 单用户本地工作台
-        </Typography.Text>
+        <div className="page-actions">
+          <div className="fields" style={{ border: "1px solid var(--line-2)", background: "var(--surface)" }}>
+            <div style={{ padding: "8px 15px" }}>
+              <div className="field-k">OPEN</div>
+              <div className="field-v" style={{ fontSize: 15, marginTop: 3 }}>
+                {String(data.tasks.openCount).padStart(2, "0")}
+              </div>
+            </div>
+            <div style={{ padding: "8px 15px" }}>
+              <div className="field-k">DONE</div>
+              <div className="field-v" style={{ fontSize: 15, marginTop: 3 }}>
+                {String(data.tasks.doneToday).padStart(2, "0")}
+              </div>
+            </div>
+            <div style={{ padding: "8px 15px" }}>
+              <div className="field-k">OVERDUE</div>
+              <div
+                className="field-v"
+                style={{ fontSize: 15, marginTop: 3, color: data.tasks.overdueCount ? "var(--orange)" : undefined }}
+              >
+                {String(data.tasks.overdueCount).padStart(2, "0")}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* 概览数字 */}
-      <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard
-          icon={<CheckSquareOutlined />}
-          label={`待办${data.tasks.overdueCount ? ` · 逾期 ${data.tasks.overdueCount}` : ""}`}
+      <section className="kpi-grid">
+        <Kpi
+          no="01"
+          label="待办"
           value={data.tasks.openCount}
-          suffix="项"
-          accent="#10b981"
-          onClick={() => navigate("/tasks")}
+          unit="项"
+          delay={0}
+          foot={data.tasks.overdueCount > 0 ? <Chip tone="orange">逾期 {data.tasks.overdueCount}</Chip> : <Chip tone="green">ON TRACK</Chip>}
         />
-        <StatCard
-          icon={<FireOutlined />}
-          label="今日已完成任务"
-          value={data.tasks.doneToday}
-          suffix="件"
-          accent="#6366f1"
-        />
-        <StatCard
-          icon={<WalletOutlined />}
-          label="本月支出"
-          value={money(Math.round(data.ledger.monthExpenseYuan * 100), { compact: true })}
-          accent="#f59e0b"
-          onClick={() => navigate("/ledger")}
-        />
-        <StatCard
-          icon={<BookOutlined />}
+        <Kpi
+          no="02"
           label="今日习惯"
-          value={`${data.habits.doneToday}/${data.habits.total}`}
-          accent="#ec4899"
-          onClick={() => navigate("/habits")}
+          value={habitDone}
+          unit={`/ ${data.habits.total}`}
+          delay={55}
+          foot={<Chip tone="lime">{data.habits.total ? `${Math.round((habitDone / data.habits.total) * 100)}%` : "—"}</Chip>}
         />
-      </div>
+        <Kpi
+          no="03"
+          label="本月支出"
+          value={money(Math.round(data.ledger.monthExpenseYuan * 100), { compact: true }).replace("¥", "")}
+          unit="元"
+          delay={110}
+          foot={<Chip tone="lime">结余 {yuan(data.ledger.monthIncomeYuan - data.ledger.monthExpenseYuan)}</Chip>}
+        />
+        <Kpi
+          no="04"
+          label="本周运动"
+          value={data.health.weekExerciseMinutes}
+          unit={`/ ${data.health.weekExerciseGoal} 分`}
+          delay={165}
+          foot={<Chip tone={exercisePct >= 100 ? "green" : "yellow"}>{exercisePct}%</Chip>}
+        />
+      </section>
 
-      {/* 双栏内容 */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-5">
-        {/* 左栏：今日待办 + 习惯 */}
-        <div className="flex flex-col gap-4 xl:col-span-3">
-          <section className="card-modern p-5">
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                今日待办
-              </Typography.Text>
-              <Button type="link" size="small" onClick={() => navigate("/tasks")}>
-                全部任务 <ArrowRightOutlined />
-              </Button>
-            </header>
-            {data.tasks.topOpen.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="收集箱空空如也，去添加一个吧" />
-            ) : (
-              <ul className="flex flex-col divide-y divide-black/5 dark:divide-white/5">
-                {data.tasks.topOpen.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5">
-                    <Checkbox onChange={() => toggleTask.mutate(t.id)} />
-                    <span className="flex-1 truncate">{t.title}</span>
-                    {t.priority === "high" && <Tag color="volcano">高</Tag>}
-                    {t.dueDay && (
-                      <Typography.Text type={t.dueDay < today ? "danger" : "secondary"} className="text-xs">
-                        {t.dueDay < today ? "逾期 " : ""}
-                        {t.dueDay.slice(5)}
-                      </Typography.Text>
-                    )}
-                    {t.tag && <Tag>{t.tag}</Tag>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="card-modern p-5">
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                习惯打卡
-              </Typography.Text>
-              <Button type="link" size="small" onClick={() => navigate("/habits")}>
-                管理习惯 <ArrowRightOutlined />
-              </Button>
-            </header>
-            {data.habits.items.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有习惯，去建立第一个吧" />
-            ) : (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {data.habits.items.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => toggleHabit.mutate(h.id)}
-                    className="flex items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition"
-                    style={{
-                      borderColor: h.checkedToday ? `${h.accent}66` : "rgba(16,24,40,0.08)",
-                      background: h.checkedToday ? `${h.accent}14` : "transparent",
-                    }}
-                  >
-                    <span className="text-xl">{h.emoji}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">{h.name}</span>
-                      <span className="block text-xs" style={{ color: h.checkedToday ? h.accent : undefined }}>
-                        {h.checkedToday ? "已完成 ✓" : "今日待打卡"}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* 健康：今日记录 + 本周运动达成 */}
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/health")}
+      <div className="cols">
+        <div className="col">
+          <Panel
+            no="01"
+            title="今日待办"
+            count={`${openCount} 项未完成`}
+            more="全部"
+            onMore={() => navigate("/tasks")}
           >
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                <HeartOutlined className="mr-1.5 text-rose-500" />
-                今日健康
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
-
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div>
-                <div className="text-xs text-neutral-500">体重</div>
-                <div className="tabular-nums mt-1 text-[15px] font-medium">
-                  {data.health.today?.weightKg != null ? `${data.health.today.weightKg} kg` : "—"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-neutral-500">运动</div>
-                <div className="tabular-nums mt-1 text-[15px] font-medium">
-                  {data.health.today?.exerciseMinutes != null ? `${data.health.today.exerciseMinutes} 分钟` : "—"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-neutral-500">睡眠</div>
-                <div className="tabular-nums mt-1 text-[15px] font-medium">
-                  {data.health.today?.sleepMinutes != null
-                    ? `${(data.health.today.sleepMinutes / 60).toFixed(1)} h`
-                    : "—"}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                <span className="text-neutral-500">本周运动</span>
-                <span className="tabular-nums text-neutral-500">
-                  {data.health.weekExerciseMinutes} / {data.health.weekExerciseGoal} 分钟
-                </span>
-              </div>
-              <Progress
-                percent={Math.min(100, Math.round((data.health.weekExerciseMinutes / data.health.weekExerciseGoal) * 100))}
-                showInfo={false}
-                size={["100%", 6]}
-                strokeColor={{ from: "#fb7185", to: "#e11d48" }}
-              />
-              {data.health.loggedDays === 0 && (
-                <div className="mt-2 text-xs text-neutral-400">这周还没记录，去记一条吧</div>
-              )}
-            </div>
-          </section>
-        </div>
-
-        {/* 右栏：收支 + 目标 + 日记 */}
-        <div className="flex flex-col gap-4 xl:col-span-2">
-          <section className="card-modern cursor-pointer p-5 card-hover" onClick={() => navigate("/ledger")}>
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                本月收支
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
-            <div className="grid grid-cols-3 text-center">
-              <div>
-                <div className="text-xs text-neutral-500">收入</div>
-                <div className="tabular-nums mt-1 text-[17px] font-semibold" style={{ color: habitAccent }}>
-                  {yuan(data.ledger.monthIncomeYuan)}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-neutral-500">支出</div>
-                <div className="tabular-nums mt-1 text-[17px] font-semibold" style={{ color: ledgerAccent }}>
-                  {yuan(data.ledger.monthExpenseYuan)}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-neutral-500">结余</div>
-                <div className="tabular-nums mt-1 text-[17px] font-semibold">
-                  {yuan(data.ledger.monthIncomeYuan - data.ledger.monthExpenseYuan)}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="card-modern p-5">
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                目标进度
-              </Typography.Text>
-              <Button type="link" size="small" onClick={() => navigate("/goals")}>
-                <ArrowRightOutlined />
-              </Button>
-            </header>
-            {data.goals.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有进行中的目标" />
+            {data.tasks.topOpen.length === 0 ? (
+              <EmptyState code="INBOX ZERO">收集箱空了，去添加一个吧</EmptyState>
             ) : (
-              <ul className="flex flex-col gap-3.5">
+              <div ref={taskList.ref} className={taskList.className}>
+                {data.tasks.topOpen.map((t) => (
+                  <Row
+                    key={t.id}
+                    done={Boolean(t.doneAt)}
+                    title={t.title}
+                    right={
+                      <span className="row-fields">
+                        <Priority level={t.priority} />
+                        {t.tag && <Chip>{t.tag}</Chip>}
+                        {t.dueDay && (
+                          <span style={{ color: t.dueDay < today ? "var(--orange)" : "var(--text-3)" }}>
+                            {t.dueDay < today ? "逾期 " : ""}
+                            {t.dueDay.slice(5)}
+                          </span>
+                        )}
+                      </span>
+                    }
+                  >
+                    <Check checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} label={t.title} />
+                  </Row>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <Panel
+            no="02"
+            title="习惯打卡"
+            count={`${habitDone} / ${data.habits.total}`}
+            more="管理"
+            onMore={() => navigate("/habits")}
+          >
+            {data.habits.items.length === 0 ? (
+              <EmptyState code="NO HABITS">还没有习惯，去建立第一个吧</EmptyState>
+            ) : (
+              <div ref={habitList.ref} className={`card-grid-3 ${habitList.className}`} style={{ marginTop: 0 }}>
+                {data.habits.items.map((h) => (
+                  <div
+                    key={h.id}
+                    className={`tile ${h.checkedToday ? "is-ok" : ""}`}
+                    onClick={() => toggleHabit.mutate(h.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === "Enter" && toggleHabit.mutate(h.id)}
+                  >
+                    <div className="tile-top">
+                      <span className="tile-emoji">{h.emoji}</span>
+                      <span className="tile-name">{h.name}</span>
+                    </div>
+                    <div className="tile-stat">
+                      <b>{h.checkedToday ? "✓" : "—"}</b>
+                      <span>{h.checkedToday ? "已完成" : "今日待打卡"}</span>
+                    </div>
+                    <div style={{ marginTop: 8 }}>
+                      <Bar value={h.checkedToday ? 1 : 0} />
+                    </div>
+                    {h.checkedToday && <span className="tile-flag">DONE</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <Panel no="03" title="目标进度" count={`${data.goals.length} ACTIVE`} more="全部" onMore={() => navigate("/goals")}>
+            {data.goals.length === 0 ? (
+              <EmptyState code="NO GOALS">还没有进行中的目标</EmptyState>
+            ) : (
+              <div>
                 {data.goals.slice(0, 4).map((g) => (
-                  <li key={g.id}>
-                    <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                      <span className="truncate font-medium">{g.title}</span>
-                      <span className="tabular-nums shrink-0 text-neutral-500">
-                        {g.current}/{g.target} {g.unit ?? ""}
+                  <div key={g.id} style={{ padding: "12px 14px", borderBottom: "1px solid var(--line)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+                      <span className="row-title" style={{ flex: 1 }}>
+                        {g.title}
+                        <em
+                          className="mono"
+                          style={{ fontStyle: "normal", fontSize: "var(--fs-xs)", color: "var(--text-3)", marginLeft: 7 }}
+                        >
+                          {g.current}/{g.target}
+                          {g.unit ?? ""}
+                        </em>
+                      </span>
+                      <span className="mono" style={{ color: "var(--yellow)", flexShrink: 0 }}>
+                        {g.percent}%
                       </span>
                     </div>
-                    <Progress
-                      percent={g.percent}
-                      showInfo={false}
-                      size={["100%", 6]}
-                      strokeColor={{ from: "#34d399", to: "#059669" }}
-                    />
-                  </li>
+                    <div style={{ marginTop: 7 }}>
+                      <SegBar filled={segFilled(g.percent)} />
+                    </div>
+                  </div>
                 ))}
-              </ul>
-            )}
-          </section>
-
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/diary")}
-          >
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                最近日记
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
-            {data.diary ? (
-              <div>
-                <div className="mb-1 flex items-center gap-2 text-[13px]">
-                  <span className="text-base">{data.diary.mood ? MOOD_EMOJI[data.diary.mood as Mood] : "📝"}</span>
-                  <Typography.Text strong>{data.diary.heading ?? "无题"}</Typography.Text>
-                  <Typography.Text type="secondary" className="text-xs">
-                    {data.diary.day.slice(5)}
-                  </Typography.Text>
-                </div>
-                <Typography.Paragraph type="secondary" className="!mb-0 text-[13px]" ellipsis={{ rows: 3 }}>
-                  {data.diary.body}
-                </Typography.Paragraph>
               </div>
-            ) : (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没写过日记" />
             )}
-          </section>
+          </Panel>
+        </div>
 
-          {/* 监控提醒：有买入信号时置顶展示 */}
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/monitors")}
+        <div className="col">
+          {/* 通知菱形：只用于真正不可逆的事 */}
+          {urgentRenewal && (
+            <Notice
+              title={`${urgentRenewal.name} ${dayDiff(today, urgentRenewal.dueDay)} 天后到期`}
+              sub="逾期将导致解析中断与域名被释放"
+              right={`T-${dayDiff(today, urgentRenewal.dueDay)}d`}
+            />
+          )}
+
+          <Panel no="04" title="本月收支" count={today.slice(0, 7)} more="明细" onMore={() => navigate("/ledger")}>
+            <Fields>
+              <Field label="收入" value={`¥${yuan(data.ledger.monthIncomeYuan)}`} />
+              <Field label="支出" value={`¥${yuan(data.ledger.monthExpenseYuan)}`} />
+              <Field
+                label="结余"
+                value={`¥${yuan(data.ledger.monthIncomeYuan - data.ledger.monthExpenseYuan)}`}
+                tone={data.ledger.monthIncomeYuan >= data.ledger.monthExpenseYuan ? "green" : "orange"}
+              />
+            </Fields>
+            <div style={{ padding: "13px 14px", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+              今日支出 ¥{yuan(data.ledger.todayExpenseYuan)}
+            </div>
+          </Panel>
+
+          {actions.length > 0 && (
+            <Panel no="05" title="需要你行动" count={actions.length}>
+              <div>
+                {actions.map((a, i) => (
+                  <Row
+                    key={a.id}
+                    idx={String(i + 1).padStart(2, "0")}
+                    title={a.title}
+                    sub={a.sub}
+                    right={<span style={{ color: "var(--orange)" }}>{a.right}</span>}
+                    tone="orange"
+                    onClick={a.onClick}
+                  />
+                ))}
+              </div>
+            </Panel>
+          )}
+
+          <Panel
+            no="06"
+            title="监控信号"
+            count={`${data.monitors.activeCount} ACTIVE`}
+            more="监控"
+            onMore={() => navigate("/monitors")}
           >
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                监控提醒
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
             {data.monitors.alerts.length === 0 ? (
-              <Typography.Text type="secondary" className="text-[13px]">
+              <EmptyState code="NO SIGNAL">
                 {data.monitors.activeCount > 0
                   ? `${data.monitors.activeCount} 个监控在盯，暂时不需要出手`
                   : "还没有监控项，比如盯一下硬盘价格"}
-              </Typography.Text>
+              </EmptyState>
             ) : (
-              <ul className="flex flex-col gap-2.5">
+              <div>
                 {data.monitors.alerts.slice(0, 3).map((a) => (
-                  <li key={a.id} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5" style={{ background: "rgba(16,185,129,0.1)" }}>
-                    <span className="text-lg">{a.emoji}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-medium">
-                        {a.name}
-                        <span className="tabular-nums ml-2" style={{ color: "#059669" }}>
-                          {a.value} / 目标 {a.targetValue} {a.unit ?? ""}
-                        </span>
-                      </div>
-                      <div className="text-xs text-neutral-500">建议买入 · {a.reason}</div>
-                    </div>
-                  </li>
+                  <Row
+                    key={a.id}
+                    title={a.name}
+                    sub={`${a.value} / 目标 ${a.targetValue} ${a.unit ?? ""}`}
+                    right={<Chip tone="orange">买入</Chip>}
+                    tone="orange"
+                  />
                 ))}
-              </ul>
+              </div>
             )}
-          </section>
+          </Panel>
 
-          {/* 到期提醒：30 天窗口内 */}
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/renewals")}
+          <Panel
+            no="07"
+            title="项目下一步"
+            count={`${data.lifeos.projects.length} ACTIVE`}
+            more="项目"
+            onMore={() => navigate("/projects")}
           >
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                <BellOutlined className="mr-1.5 text-amber-500" />
-                到期提醒
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
-            {data.lifeos.renewalsExpiring.length === 0 ? (
-              <Typography.Text type="secondary" className="text-[13px]">
-                未来 30 天没有要到期的域名、证书或订阅
-              </Typography.Text>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {data.lifeos.renewalsExpiring.slice(0, 4).map((r) => {
-                  const left = dayDiff(today, r.dueDay);
-                  return (
-                    <li key={r.id} className="flex items-center gap-2.5 text-[13px]">
-                      <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                      <Tag className="!m-0" color={left <= 7 ? "red" : "orange"}>
-                        {left <= 0 ? "今天到期" : `${left} 天后`}
-                      </Tag>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          {/* 项目下一步 */}
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/projects")}
-          >
-            <header className="mb-3 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                <FolderOutlined className="mr-1.5 text-indigo-500" />
-                项目下一步
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
             {data.lifeos.projects.length === 0 ? (
-              <Typography.Text type="secondary" className="text-[13px]">
-                还没有进行中的项目
-              </Typography.Text>
+              <EmptyState code="NO PROJECTS">还没有进行中的项目</EmptyState>
             ) : (
-              <ul className="flex flex-col gap-2.5">
+              <div>
                 {data.lifeos.projects.slice(0, 4).map((p) => (
-                  <li key={p.id} className="text-[13px]">
-                    <div className="font-medium">{p.name}</div>
-                    <div className="truncate text-xs text-neutral-500">
-                      {p.nextAction ?? "还没写下下一步"}
-                    </div>
-                  </li>
+                  <Row key={p.id} title={p.name} sub={p.nextAction ?? "还没写下下一步"} />
                 ))}
-              </ul>
+              </div>
             )}
-          </section>
+          </Panel>
 
-          {/* 联系人：生日与该联系的人 */}
-          {(data.contacts.birthdays.length > 0 || data.contacts.overdue.length > 0) && (
-            <section
-              className="card-modern cursor-pointer p-5 card-hover"
-              onClick={() => navigate("/contacts")}
-            >
-              <header className="mb-3 flex items-center justify-between">
-                <Typography.Text strong className="text-[15px]">
-                  <TeamOutlined className="mr-1.5 text-pink-500" />
-                  该联系的人
-                </Typography.Text>
-                <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-              </header>
-              <ul className="flex flex-col gap-2">
-                {data.contacts.birthdays.slice(0, 3).map((b) => (
-                  <li key={`b-${b.id}`} className="flex items-center gap-2.5 text-[13px]">
-                    <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                    <Tag className="!m-0" color={b.daysLeft <= 3 ? "red" : "rose"}>
-                      {b.daysLeft === 0 ? "今天生日" : `${b.daysLeft} 天后生日`}
-                    </Tag>
-                  </li>
-                ))}
-                {data.contacts.overdue.slice(0, 3).map((o) => (
-                  <li key={`o-${o.id}`} className="flex items-center gap-2.5 text-[13px]">
-                    <span className="min-w-0 flex-1 truncate">{o.name}</span>
-                    <Tag className="!m-0" color="orange">
-                      {o.daysSinceContact == null ? "从未联系" : `${o.daysSinceContact} 天没联系`}
-                    </Tag>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* 收件箱待沉淀 */}
-          <section
-            className="card-modern cursor-pointer p-5 card-hover"
-            onClick={() => navigate("/notes")}
-          >
-            <header className="mb-2 flex items-center justify-between">
-              <Typography.Text strong className="text-[15px]">
-                <FileTextOutlined className="mr-1.5 text-emerald-600" />
-                知识库收件箱
-              </Typography.Text>
-              <ArrowRightOutlined style={{ color: "rgba(16,24,40,0.35)" }} />
-            </header>
-            <Typography.Text type="secondary" className="text-[13px]">
-              {data.lifeos.inboxNotes > 0
-                ? `${data.lifeos.inboxNotes} 篇笔记还没沉淀归档`
-                : "收件箱是空的，都沉淀好了"}
-            </Typography.Text>
-          </section>
+          <Panel no="08" title="今日健康" more="健康" onMore={() => navigate("/health")}>
+            <Fields>
+              <Field label="体重" value={data.health.today?.weightKg != null ? `${data.health.today.weightKg}` : "—"} />
+              <Field
+                label="运动"
+                value={data.health.today?.exerciseMinutes != null ? `${data.health.today.exerciseMinutes} 分` : "—"}
+              />
+              <Field
+                label="睡眠"
+                value={data.health.today?.sleepMinutes != null ? `${(data.health.today.sleepMinutes / 60).toFixed(1)} h` : "—"}
+              />
+            </Fields>
+            <div style={{ padding: "12px 14px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: "var(--fs-xs)",
+                  color: "var(--text-3)",
+                  marginBottom: 6,
+                }}
+              >
+                <span>本周运动</span>
+                <span className="mono">
+                  {data.health.weekExerciseMinutes} / {data.health.weekExerciseGoal} 分钟
+                </span>
+              </div>
+              <Bar value={exercisePct / 100} thick />
+              {data.health.loggedDays === 0 && (
+                <div style={{ marginTop: 8, fontSize: "var(--fs-xs)", color: "var(--text-4)" }}>这周还没记录，去记一条吧</div>
+              )}
+            </div>
+          </Panel>
         </div>
       </div>
     </div>
   );
-}
-
-/** 两个 YYYY-MM-DD 之间的天数差（due - today） */
-function dayDiff(from: string, to: string): number {
-  const a = new Date(`${from}T00:00:00`).getTime();
-  const b = new Date(`${to}T00:00:00`).getTime();
-  return Math.round((b - a) / 86400_000);
 }

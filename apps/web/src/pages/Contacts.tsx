@@ -1,38 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  DatePicker,
-  Drawer,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Segmented,
-  Select,
-  Skeleton,
-  Tag,
-  Typography,
-} from "antd";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  GiftOutlined,
-  PhoneOutlined,
-  PlusOutlined,
-  PushpinFilled,
-  PushpinOutlined,
-  UserAddOutlined,
-} from "@ant-design/icons";
+import { App, DatePicker, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select } from "antd";
+import { DeleteOutlined, EditOutlined, PushpinFilled, PushpinOutlined } from "@ant-design/icons";
 import { CONTACT_RELATIONS, INTERACTION_KINDS, INTERACTION_KIND_EMOJI } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
-import { todayStr } from "../lib/format";
 import type { Contact, ContactDetail, ContactInteraction, ContactReminders } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Chip, EmptyState, KV, Loading, Panel, Row } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface ContactFormValues {
   name: string;
@@ -52,11 +28,11 @@ interface InteractionFormValues {
   summary?: string;
 }
 
-const RELATION_COLOR: Record<string, string> = {
+const RELATION_TONE: Record<string, "red" | "green" | "blue" | "orange" | "default"> = {
   家人: "red",
   朋友: "green",
   同事: "blue",
-  客户: "purple",
+  客户: "orange",
   其他: "default",
 };
 
@@ -75,7 +51,7 @@ export function ContactsPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
   const [form] = Form.useForm<ContactFormValues>();
   const [interactionForm] = Form.useForm<InteractionFormValues>();
-  const today = todayStr();
+  const grid = useStagger<HTMLDivElement>();
 
   const contacts = useQuery({
     queryKey: ["contacts", filter],
@@ -93,6 +69,7 @@ export function ContactsPage() {
     void qc.invalidateQueries({ queryKey: ["contact-reminders"] });
     void qc.invalidateQueries({ queryKey: ["contact-detail"] });
     void qc.invalidateQueries({ queryKey: ["search"] });
+    void qc.invalidateQueries({ queryKey: ["overview"] });
   };
 
   const create = useMutation({
@@ -205,117 +182,106 @@ export function ContactsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="CONTACTS"
         title="联系人"
-        description="重要的人，值得被记得 —— 生日、联系频率、每次聊了什么"
-        extra={
-          <Button type="primary" icon={<UserAddOutlined />} onClick={() => openEditor(null)}>
-            添加联系人
-          </Button>
-        }
+        desc="重要的人，值得被记得 —— 生日、联系频率、每次聊了什么"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>添加联系人</Button>}
       />
 
       {/* 提醒区：近期生日 + 逾期未联系 */}
       {rem && (rem.birthdays.length > 0 || rem.overdue.length > 0) && (
-        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <section className="card-modern p-5">
-            <header className="mb-3 flex items-center gap-2">
-              <GiftOutlined className="text-rose-500" />
-              <Typography.Text strong className="text-[15px]">近期生日</Typography.Text>
-              <Tag className="!m-0">{rem.birthdays.length}</Tag>
-            </header>
+        <div className="cols" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
+          <Panel no="01" title="近期生日" count={rem.birthdays.length}>
             {rem.birthdays.length === 0 ? (
-              <Typography.Text type="secondary" className="text-[13px]">未来 14 天没有生日</Typography.Text>
+              <EmptyState code="NO BIRTHDAY">未来 14 天没有生日</EmptyState>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <div>
                 {rem.birthdays.map((b) => (
-                  <li key={b.id} className="flex items-center gap-2.5 text-[13px]">
-                    <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => setDetailId(b.id)}>
-                      {b.name}
-                    </button>
-                    <span className="shrink-0 text-xs text-neutral-400">{birthdayLabel(b.birthday)}</span>
-                    <Tag className="!m-0" color={b.daysLeft <= 3 ? "red" : "orange"}>
-                      {b.daysLeft === 0 ? "今天" : `${b.daysLeft} 天后`}
-                    </Tag>
-                  </li>
+                  <Row
+                    key={b.id}
+                    title={b.name}
+                    sub={`${b.relation} · ${birthdayLabel(b.birthday)}`}
+                    right={<Chip tone={b.daysLeft <= 3 ? "red" : "orange"}>{b.daysLeft === 0 ? "今天" : `T-${b.daysLeft}d`}</Chip>}
+                    tone="orange"
+                    onClick={() => setDetailId(b.id)}
+                  />
                 ))}
-              </ul>
+              </div>
             )}
-          </section>
+          </Panel>
 
-          <section className="card-modern p-5">
-            <header className="mb-3 flex items-center gap-2">
-              <PhoneOutlined className="text-amber-500" />
-              <Typography.Text strong className="text-[15px]">该主动联系了</Typography.Text>
-              <Tag className="!m-0">{rem.overdue.length}</Tag>
-            </header>
+          <Panel no="02" title="该主动联系了" count={rem.overdue.length}>
             {rem.overdue.length === 0 ? (
-              <Typography.Text type="secondary" className="text-[13px]">联系节奏都还正常</Typography.Text>
+              <EmptyState code="ON PACE">联系节奏都还正常</EmptyState>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <div>
                 {rem.overdue.slice(0, 6).map((o) => (
-                  <li key={o.id} className="flex items-center gap-2.5 text-[13px]">
-                    <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => setDetailId(o.id)}>
-                      {o.name}
-                    </button>
-                    <Tag className="!m-0" color="default">{o.relation}</Tag>
-                    <span className="shrink-0 text-xs text-neutral-500">
-                      {o.daysSinceContact == null ? "从未联系" : `${o.daysSinceContact} 天没联系`}
-                    </span>
-                  </li>
+                  <Row
+                    key={o.id}
+                    title={o.name}
+                    sub={o.daysSinceContact == null ? "从未联系" : `${o.daysSinceContact} 天没联系 · 期望每 ${o.freqDays} 天`}
+                    right={<Chip tone="orange">逾期</Chip>}
+                    tone="orange"
+                    onClick={() => setDetailId(o.id)}
+                  />
                 ))}
-              </ul>
+              </div>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
-      {/* 关系筛选 */}
-      <div className="mt-4">
-        <Segmented
-          value={filter}
-          onChange={(v) => setFilter(v as string)}
-          options={[{ label: "全部", value: "all" }, ...CONTACT_RELATIONS.map((r) => ({ label: r, value: r }))]}
-        />
+      <div className="filter-bar">
+        <div className="seg-ctl">
+          <button type="button" className={filter === "all" ? "on" : undefined} onClick={() => setFilter("all")}>
+            全部
+          </button>
+          {CONTACT_RELATIONS.map((r) => (
+            <button key={r} type="button" className={filter === r ? "on" : undefined} onClick={() => setFilter(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+        <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+          {rows.length} 人
+        </span>
       </div>
 
       {contacts.isLoading ? (
-        <div className="py-16 text-center"><Skeleton active paragraph={{ rows: 6 }} /></div>
+        <Loading label="LOADING CONTACTS" />
       ) : rows.length === 0 ? (
-        <div className="card-modern mt-4">
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有联系人，先把重要的人记进来" />
+        <div className="panel" style={{ marginTop: 14 }}>
+          <EmptyState code="NO CONTACTS">还没有联系人，先把重要的人记进来</EmptyState>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div ref={grid.ref} className={`card-grid ${grid.className}`}>
           {rows.map((c) => (
-            <section key={c.id} className="card-modern card-hover p-5">
-              <header className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Typography.Text strong className="!text-[15px]">{c.name}</Typography.Text>
-                    <Tag color={RELATION_COLOR[c.relation] ?? "default"} className="!m-0">{c.relation}</Tag>
+            <article className="card" key={c.id}>
+              <div className="card-head">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <h3 className="card-title">{c.name}</h3>
+                    <Chip tone={RELATION_TONE[c.relation] ?? "default"}>{c.relation}</Chip>
                     {c.daysToBirthday != null && c.daysToBirthday <= 14 && (
-                      <Tag color="rose" className="!m-0">
-                        {c.daysToBirthday === 0 ? "今天生日" : `${c.daysToBirthday} 天后生日`}
-                      </Tag>
+                      <Chip tone="red">{c.daysToBirthday === 0 ? "今天生日" : `T-${c.daysToBirthday}d 生日`}</Chip>
                     )}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
+                  <div className="card-meta">
                     {c.phone && <span>{c.phone}</span>}
                     {c.wechat && <span>微信 {c.wechat}</span>}
-                    {c.email && <span className="truncate">{c.email}</span>}
+                    {c.email && <span>{c.email}</span>}
                     {!c.phone && !c.wechat && !c.email && <span>还没填联系方式</span>}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="card-actions">
                   <Button
-                    type="text"
-                    size="small"
-                    icon={c.pinned ? <PushpinFilled className="text-amber-500" /> : <PushpinOutlined />}
+                    variant="icon"
+                    ariaLabel="置顶"
                     onClick={() => pin.mutate(c)}
-                    aria-label="置顶"
+                    icon={c.pinned ? <PushpinFilled style={{ color: "var(--yellow)" }} /> : <PushpinOutlined />}
                   />
-                  <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEditor(c)} aria-label="编辑" />
+                  <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(c)} icon={<EditOutlined />} />
                   <Popconfirm
                     title="删除这个联系人？"
                     description="所有互动记录会一并删除。"
@@ -324,37 +290,45 @@ export function ContactsPage() {
                     okButtonProps={{ danger: true }}
                     onConfirm={() => remove.mutate(c.id)}
                   >
-                    <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label="删除" />
+                    <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
                   </Popconfirm>
                 </div>
-              </header>
+              </div>
 
-              <div className="mt-3 flex items-center gap-5 text-[13px]">
-                <span className="text-neutral-500">
-                  最近联系{" "}
-                  <b className="tabular-nums text-neutral-800 dark:text-neutral-100">
-                    {c.lastContactDay ? `${c.daysSinceContact} 天前` : "—"}
-                  </b>
+              <div className="card-foot">
+                <span>
+                  最近联系 <b>{c.lastContactDay ? `${c.daysSinceContact} 天前` : "—"}</b>
                 </span>
-                <span className="text-neutral-500">
-                  互动 <b className="tabular-nums text-neutral-800 dark:text-neutral-100">{c.interactionCount}</b> 次
+                <span>
+                  互动 <b>{c.interactionCount}</b> 次
                 </span>
-                {c.contactFreqDays != null && (
-                  <span className="text-neutral-500">期望每 {c.contactFreqDays} 天</span>
-                )}
-                {c.overdueContact && <Tag color="orange" className="!m-0">该联系了</Tag>}
-                <Button type="link" size="small" className="ml-auto !px-0" onClick={() => setDetailId(c.id)}>
+                {c.contactFreqDays != null && <span>期望每 {c.contactFreqDays} 天</span>}
+                {c.overdueContact && <Chip tone="orange">该联系了</Chip>}
+                <Button variant="ghost" className="ml-auto" onClick={() => setDetailId(c.id)}>
                   互动记录
                 </Button>
               </div>
 
-              {c.note && <p className="mt-2 line-clamp-2 text-xs text-neutral-500">{c.note}</p>}
-            </section>
+              {c.note && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    fontSize: "var(--fs-xs)",
+                    color: "var(--text-3)",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
+                >
+                  {c.note}
+                </div>
+              )}
+            </article>
           ))}
         </div>
       )}
 
-      {/* 新建 / 编辑弹窗 */}
       <Modal
         title={editing ? "编辑联系人" : "添加联系人"}
         open={creating || Boolean(editing)}
@@ -368,7 +342,7 @@ export function ContactsPage() {
         destroyOnHidden
         confirmLoading={create.isPending || update.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <div className="grid grid-cols-[1fr_120px] gap-x-3">
             <Form.Item name="name" label="姓名 / 称呼" rules={[{ required: true, message: "姓名不能为空" }]}>
               <Input placeholder="怎么称呼对方" maxLength={60} />
@@ -393,7 +367,7 @@ export function ContactsPage() {
               <DatePicker style={{ width: "100%" }} placeholder="可选" />
             </Form.Item>
             <Form.Item name="contactFreqDays" label="期望联系频率（天）">
-              <InputNumber min={1} max={3650} style={{ width: "100%" }} placeholder="如 30 = 每月联系一次" />
+              <InputNumber min={1} max={3650} style={{ width: "100%" }} placeholder="30 = 每月一次" />
             </Form.Item>
           </div>
           <Form.Item name="note" label="备注">
@@ -402,7 +376,6 @@ export function ContactsPage() {
         </Form>
       </Modal>
 
-      {/* 详情抽屉：档案 + 互动记录 */}
       <Drawer
         title={detail.data?.contact.name ?? "联系人"}
         placement="right"
@@ -411,98 +384,89 @@ export function ContactsPage() {
         onClose={() => setDetailId(null)}
       >
         {detail.isLoading || !detail.data ? (
-          <Skeleton active paragraph={{ rows: 8 }} />
+          <Loading label="LOADING" />
         ) : (
-          <div className="flex flex-col gap-6">
-            {/* 档案摘要 */}
-            <section>
-              <div className="flex flex-wrap items-center gap-2">
-                <Tag color={RELATION_COLOR[detail.data.contact.relation] ?? "default"} className="!m-0">
-                  {detail.data.contact.relation}
-                </Tag>
-                {detail.data.contact.birthday && (
-                  <Tag className="!m-0">生日 {birthdayLabel(detail.data.contact.birthday)}</Tag>
-                )}
+          <div>
+            <div className="drawer-sec">
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                <Chip tone={RELATION_TONE[detail.data.contact.relation] ?? "default"}>{detail.data.contact.relation}</Chip>
+                {detail.data.contact.birthday && <Chip>生日 {birthdayLabel(detail.data.contact.birthday)}</Chip>}
                 {detail.data.contact.contactFreqDays != null && (
-                  <Tag className="!m-0">期望每 {detail.data.contact.contactFreqDays} 天联系</Tag>
+                  <Chip>期望每 {detail.data.contact.contactFreqDays} 天联系</Chip>
                 )}
               </div>
-              <div className="mt-2 flex flex-col gap-1 text-[13px] text-neutral-500">
-                {detail.data.contact.phone && <div>电话：{detail.data.contact.phone}</div>}
-                {detail.data.contact.wechat && <div>微信：{detail.data.contact.wechat}</div>}
-                {detail.data.contact.email && <div>邮箱：{detail.data.contact.email}</div>}
-                <div>
-                  最近联系：
-                  {detail.data.contact.lastContactDay
-                    ? `${detail.data.contact.lastContactDay}（${detail.data.contact.daysSinceContact} 天前）`
-                    : "还没有记录"}
-                </div>
-              </div>
+              {detail.data.contact.phone && <KV k="电话">{detail.data.contact.phone}</KV>}
+              {detail.data.contact.wechat && <KV k="微信">{detail.data.contact.wechat}</KV>}
+              {detail.data.contact.email && <KV k="邮箱">{detail.data.contact.email}</KV>}
+              <KV k="最近联系">
+                {detail.data.contact.lastContactDay
+                  ? `${detail.data.contact.lastContactDay}（${detail.data.contact.daysSinceContact} 天前）`
+                  : "还没有记录"}
+              </KV>
               {detail.data.contact.note && (
-                <p className="mt-2 whitespace-pre-wrap text-[13px] text-neutral-600 dark:text-neutral-300">
+                <div style={{ marginTop: 12, whiteSpace: "pre-wrap", fontSize: "var(--fs-base)", color: "var(--text-2)" }}>
                   {detail.data.contact.note}
-                </p>
+                </div>
               )}
-            </section>
+            </div>
 
-            {/* 记一次互动 */}
-            <section className="card-modern p-4">
-              <Typography.Text strong className="text-[14px]">记一次互动</Typography.Text>
-              <Form form={interactionForm} layout="vertical" className="!mt-2">
+            <div className="drawer-sec">
+              <h3 className="drawer-sec-title">记一次互动</h3>
+              <Form form={interactionForm} layout="vertical">
                 <div className="grid grid-cols-[140px_1fr] gap-x-3">
                   <Form.Item name="day" label="日期" initialValue={dayjs()} rules={[{ required: true }]} className="!mb-2">
                     <DatePicker style={{ width: "100%" }} allowClear={false} />
                   </Form.Item>
                   <Form.Item name="kind" label="方式" initialValue="微信" className="!mb-2">
-                    <Select options={INTERACTION_KINDS.map((k) => ({ value: k, label: `${INTERACTION_KIND_EMOJI[k] ?? ""} ${k}` }))} />
+                    <Select
+                      options={INTERACTION_KINDS.map((k) => ({ value: k, label: `${INTERACTION_KIND_EMOJI[k] ?? ""} ${k}` }))}
+                    />
                   </Form.Item>
                 </div>
                 <Form.Item name="summary" label="聊了什么 / 下次要做什么" className="!mb-2">
                   <Input.TextArea rows={2} maxLength={1000} placeholder="可选" />
                 </Form.Item>
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<PlusOutlined />}
-                  loading={addInteraction.isPending}
-                  onClick={() => void submitInteraction()}
-                >
+                <Button variant="primary" onClick={() => void submitInteraction()} disabled={addInteraction.isPending}>
                   记上
                 </Button>
               </Form>
-            </section>
+            </div>
 
-            {/* 互动记录 */}
-            <section>
-              <Typography.Text strong className="text-[14px]">
-                互动记录（{detail.data.interactions.length}）
-              </Typography.Text>
+            <div className="drawer-sec">
+              <h3 className="drawer-sec-title">互动记录（{detail.data.interactions.length}）</h3>
               {detail.data.interactions.length === 0 ? (
-                <Empty className="py-8" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有互动记录，上面记一条吧" />
+                <EmptyState code="NO INTERACTION">还没有互动记录，上面记一条吧</EmptyState>
               ) : (
-                <ul className="mt-2 divide-y divide-black/5 dark:divide-white/5">
+                <div className="panel">
                   {detail.data.interactions.map((it: ContactInteraction) => (
-                    <li key={it.id} className="group flex items-start gap-3 py-2.5">
-                      <span className="mt-0.5 text-base">{INTERACTION_KIND_EMOJI[it.kind] ?? "📝"}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-[13px]">
-                          <span className="font-medium">{it.kind}</span>
-                          <span className="text-xs text-neutral-400">{it.day}</span>
-                        </div>
-                        {it.summary && (
-                          <div className="mt-0.5 whitespace-pre-wrap text-[13px] text-neutral-600 dark:text-neutral-300">
-                            {it.summary}
-                          </div>
-                        )}
-                      </div>
-                      <Popconfirm title="删除这条互动记录？" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => detailId != null && removeInteraction.mutate({ id: detailId, iid: it.id })}>
-                        <Button type="text" size="small" danger icon={<DeleteOutlined />} className="opacity-0 transition group-hover:opacity-100" aria-label="删除" />
-                      </Popconfirm>
-                    </li>
+                    <Row
+                      key={it.id}
+                      title={
+                        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span>{INTERACTION_KIND_EMOJI[it.kind] ?? "📝"}</span>
+                          <span>{it.kind}</span>
+                          <span className="mono" style={{ fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+                            {it.day}
+                          </span>
+                        </span>
+                      }
+                      sub={it.summary ?? undefined}
+                      right={
+                        <Popconfirm
+                          title="删除这条互动记录？"
+                          okText="删除"
+                          cancelText="取消"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() => detailId != null && removeInteraction.mutate({ id: detailId, iid: it.id })}
+                        >
+                          <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                      }
+                    />
                   ))}
-                </ul>
+                </div>
               )}
-            </section>
+            </div>
           </div>
         )}
       </Drawer>

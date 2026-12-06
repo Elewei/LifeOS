@@ -1,24 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  List,
-  Modal,
-  Popconfirm,
-  Select,
-  Skeleton,
-  Tag,
-  Typography,
-} from "antd";
-import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { App, Form, Input, InputNumber, Modal, Popconfirm, Select } from "antd";
+import { CheckOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { api } from "../lib/api";
 import type { Renewal, RenewalCategory } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Chip, EmptyState, Loading, Notice, Panel, Row } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 const CATEGORY_OPTIONS: Array<{ value: RenewalCategory; label: string }> = [
   { value: "domain", label: "域名" },
@@ -38,18 +26,13 @@ interface RenewalFormValues {
   note?: string;
 }
 
-function urgencyOf(r: Renewal): { color: string; text: string } {
-  if (r.overdue) return { color: "error", text: `逾期 ${Math.abs(r.daysLeft)} 天` };
-  if (r.expiring) return { color: "warning", text: `剩 ${r.daysLeft} 天` };
-  return { color: "default", text: `剩 ${r.daysLeft} 天` };
-}
-
 export function RenewalsPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Renewal | null>(null);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<RenewalFormValues>();
+  const list = useStagger<HTMLDivElement>();
 
   const renewals = useQuery({ queryKey: ["renewals"], queryFn: () => api.get<Renewal[]>("/renewals") });
   const invalidate = () => {
@@ -114,72 +97,77 @@ export function RenewalsPage() {
   };
 
   const rows = renewals.data ?? [];
+  const urgent = rows.filter((r) => r.overdue || (r.expiring && r.daysLeft <= 7));
   const expiringCount = rows.filter((r) => r.expiring || r.overdue).length;
+  const top = urgent[0];
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="RENEWALS"
         title="到期提醒"
-        description="域名、证书、订阅、合同的续费日都收在这里"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-            新增到期项
-          </Button>
-        }
+        desc="域名、证书、订阅、合同的续费日都收在这里"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>新增到期项</Button>}
       />
 
-      {expiringCount > 0 && (
-        <div className="mt-3 rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-700 dark:text-amber-400">
-          有 <b>{expiringCount}</b> 项已到期或进入提醒窗口，记得处理续费。
+      {/* 通知菱形：只给真正紧急的 */}
+      {top && (
+        <div style={{ marginTop: 18 }}>
+          <Notice
+            title={`${top.name} ${top.overdue ? `已逾期 ${Math.abs(top.daysLeft)} 天` : `${top.daysLeft} 天后到期`}`}
+            sub="逾期可能导致服务中断或资源被释放"
+            right={top.overdue ? "OVERDUE" : `T-${top.daysLeft}d`}
+          />
         </div>
       )}
 
-      <div className="card-modern mt-4 p-2">
-        {renewals.isLoading ? (
-          <div className="p-4"><Skeleton active paragraph={{ rows: 6 }} /></div>
-        ) : rows.length === 0 ? (
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有到期项，把域名和订阅加进来吧" />
-        ) : (
-          <List
-            dataSource={rows}
-            renderItem={(r) => {
-              const u = urgencyOf(r);
-              return (
-                <List.Item
-                  className="!px-3"
-                  actions={[
-                    <Button key="renewed" size="small" icon={<CheckOutlined />} onClick={() => renewed.mutate(r.id)}>
-                      {r.cycleDays ? "已续费，顺延" : "已处理"}
-                    </Button>,
-                    <Button key="edit" size="small" type="text" icon={<EditOutlined />} onClick={() => openEditor(r)} aria-label="编辑" />,
-                    <Popconfirm key="del" title="删除这条提醒？" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate(r.id)}>
-                      <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="删除" />
-                    </Popconfirm>,
-                  ]}
-                >
-                  <List.Item.Meta
-                    title={
-                      <span className="flex items-center gap-2">
-                        <span className="text-[14px] font-medium">{r.name}</span>
-                        <Tag className="!m-0">{r.category_label}</Tag>
-                        <Tag color={u.color} className="!m-0">{u.text}</Tag>
-                        {r.cycleDays && <Tag className="!m-0">每 {r.cycleDays} 天</Tag>}
-                      </span>
-                    }
-                    description={
-                      <Typography.Text type="secondary" className="text-xs">
-                        {r.dueDay}
-                        {r.cycleDays ? ` · 续费后自动顺延` : " · 一次性"}
-                        {` · 提前 ${r.remindDaysBefore} 天提醒`}
-                        {r.note ? ` · ${r.note}` : ""}
-                      </Typography.Text>
-                    }
-                  />
-                </List.Item>
-              );
-            }}
-          />
-        )}
+      <div style={{ marginTop: 14 }}>
+        <Panel no="01" title="到期项" count={`${rows.length} 项${expiringCount ? ` · ${expiringCount} 需处理` : ""}`}>
+          {renewals.isLoading ? (
+            <Loading label="LOADING RENEWALS" />
+          ) : rows.length === 0 ? (
+            <EmptyState code="NO RENEWALS">还没有到期项，把域名和订阅加进来吧</EmptyState>
+          ) : (
+            <div ref={list.ref} className={list.className}>
+              {rows.map((r) => (
+                <Row
+                  key={r.id}
+                  title={r.name}
+                  sub={`${r.dueDay} · ${r.cycleDays ? `每 ${r.cycleDays} 天续费后顺延` : "一次性"} · 提前 ${r.remindDaysBefore} 天提醒${
+                    r.note ? ` · ${r.note}` : ""
+                  }`}
+                  tone={r.overdue || r.expiring ? "orange" : "default"}
+                  right={
+                    <span className="row-fields">
+                      <Chip>{r.category_label}</Chip>
+                      {r.cycleDays && <Chip>每 {r.cycleDays} 天</Chip>}
+                      <Chip tone={r.overdue ? "red" : r.expiring ? "orange" : "default"}>
+                        {r.overdue ? `逾期 ${Math.abs(r.daysLeft)} 天` : `剩 ${r.daysLeft} 天`}
+                      </Chip>
+                      <Button
+                        variant="ghost"
+                        onClick={() => renewed.mutate(r.id)}
+                        icon={<CheckOutlined style={{ fontSize: 11 }} />}
+                      >
+                        {r.cycleDays ? "已续费，顺延" : "已处理"}
+                      </Button>
+                      <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(r)} icon={<EditOutlined />} />
+                      <Popconfirm
+                        title="删除这条提醒？"
+                        okText="删除"
+                        cancelText="取消"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => remove.mutate(r.id)}
+                      >
+                        <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </span>
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
 
       <Modal
@@ -195,7 +183,7 @@ export function RenewalsPage() {
         destroyOnHidden
         confirmLoading={create.isPending || update.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <div className="grid grid-cols-[1fr_140px] gap-x-3">
             <Form.Item name="name" label="名称" rules={[{ required: true, message: "名称不能为空" }]}>
               <Input placeholder="比如：lifeos.dev 域名" maxLength={120} />

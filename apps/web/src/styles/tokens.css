@@ -1,0 +1,132 @@
+/**
+ * LifeOS 设计 token —— 终末地风格契约
+ *
+ * 颜色各司其职（不是"一个强调色"）：
+ *   黄   导航 / 选中 / 系统行动 / 进度与完成度条填充
+ *   橙   第二强调：通知菱形、倒计时、等级带
+ *   荧光黄绿  增益与增量标签（+6% 一类），不用于进度条
+ *   蓝   量值图表与流程（"数量有多少"），不用于完成度
+ *   红   危险 / 紧急 / 超支
+ *   绿   确认 / 充裕
+ *
+ * 形状遵循意义：
+ *   角切 / 楔形 / 括号  → 机械、导航、权威、动作
+ *   圆 / 弧            → 仪表、技能、头像、量规
+ *   胶囊               → 对话、筛选、资源、紧凑控件
+ *
+ * 材质基底：烟熏炭黑与水泥灰，不用纯黑。
+ * 动效：统一时长与缓动，直线折线位移，按压回弹与顿挫。
+ */
+
+:root {
+  /* ───────── 材质层级 ───────── */
+  --bg: #16181a;
+  --bg-2: #1b1e21;
+  --surface: #22262a;
+  --surface-2: #2a2f34;
+  --surface-3: #343a40;
+  --surface-hover: rgba(255, 255, 255, 0.035);
+
+  /* 细线三级：分隔 / 常规 / 强调 */
+  --line: rgba(255, 255, 255, 0.09);
+  --line-2: rgba(255, 255, 255, 0.17);
+  --line-3: rgba(255, 255, 255, 0.34);
+
+  /* 文字四级：正文 / 次要 / 元信息 / 极弱 */
+  --text: #f0f2f3;
+  --text-2: rgba(240, 242, 243, 0.68);
+  --text-3: rgba(240, 242, 243, 0.44);
+  --text-4: rgba(240, 242, 243, 0.24);
+
+  /* ───────── 语义色 ───────── */
+  --yellow: #ffe600;
+  --yellow-2: #fff04d;
+  --yellow-bg: rgba(255, 230, 0, 0.12);
+  --yellow-line: rgba(255, 230, 0, 0.5);
+
+  --orange: #ff8a1f;
+  --orange-bg: rgba(255, 138, 31, 0.13);
+  --orange-line: rgba(255, 138, 31, 0.5);
+
+  --lime: #c8ff3d;
+  --lime-bg: rgba(200, 255, 61, 0.12);
+  --lime-line: rgba(200, 255, 61, 0.45);
+
+  --blue: #4aa8ff;
+  --blue-bg: rgba(74, 168, 255, 0.12);
+  --blue-line: rgba(74, 168, 255, 0.45);
+
+  --red: #ff4d4d;
+  --red-bg: rgba(255, 77, 77, 0.12);
+  --red-line: rgba(255, 77, 77, 0.45);
+
+  --green: #46d98a;
+  --green-bg: rgba(70, 217, 138, 0.12);
+  --green-line: rgba(70, 217, 138, 0.45);
+
+  /* ───────── 几何 ───────── */
+  --cut: 12px; /* 面板 / KPI 切角 */
+  --cut-sm: 6px;
+  --strong: 3px; /* 选中态边条宽度 */
+  --radius: 0px; /* 全局直角 */
+  --radius-pill: 999px; /* 仅胶囊控件使用 */
+
+  /* ───────── 间距（4px 基准） ───────── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* ───────── 字号层级 ───────── */
+  --fs-micro: 9px; /* 英文微标签、编号 */
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-base: 12.5px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 22px;
+  --fs-kpi: 30px;
+  --fs-title: 31px;
+
+  /* 字距：大写标签拉开，正文紧凑 */
+  --ls-micro: 0.2em;
+  --ls-label: 0.14em;
+  --ls-title: 0.04em;
+
+  /* ───────── 字体角色 ───────── */
+  --f-display: "Barlow Condensed", "Noto Sans SC", sans-serif; /* 窄体标题与大写标签 */
+  --f-sans: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; /* 标识符与对齐数值 */
+
+  /* ───────── 动效：统一时长与缓动 ───────── */
+  --ease: cubic-bezier(0.22, 0.68, 0.32, 1); /* 机械咬合：快起慢收 */
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1); /* 顿挫回弹 */
+  --t-fast: 140ms;
+  --t-base: 240ms;
+  --t-slow: 420ms;
+  --t-reveal: 520ms;
+
+  /* ───────── 布局尺寸 ───────── */
+  --side-w: 214px;
+  --side-w-compact: 184px;
+  --top-h: 38px;
+  --status-h: 26px;
+
+  /* ───────── 层级 ───────── */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-drawer: 100;
+  --z-modal: 1000;
+  --z-overlay: 1100;
+}
+
+/* 响应式断点（JS 侧通过 matchMedia 使用同名常量） */
+:root {
+  --bp-sm: 768px;
+  --bp-md: 1024px;
+  --bp-lg: 1440px;
+}

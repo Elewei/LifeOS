@@ -1,33 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  App,
-  Button,
-  Checkbox,
-  Drawer,
-  Empty,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Segmented,
-  Select,
-  Skeleton,
-  Tag,
-  Tooltip,
-  Typography,
-} from "antd";
-import { DeleteOutlined, EditOutlined, ExportOutlined, FolderOpenOutlined, PlusOutlined } from "@ant-design/icons";
+import { App, Drawer, Form, Input, Modal, Popconfirm, Select } from "antd";
+import { DeleteOutlined, EditOutlined, ExportOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import { api } from "../lib/api";
-import type { LedgerEntry, Project, ProjectStatus, Task } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
-
-const STATUS_META: Record<ProjectStatus, { label: string; color: string }> = {
-  active: { label: "进行中", color: "green" },
-  idea: { label: "想法", color: "blue" },
-  paused: { label: "暂停", color: "default" },
-  done: { label: "已完成", color: "default" },
-};
+import type { LedgerEntry, Project, ProjectDetail, ProjectStatus, Task } from "../lib/types";
+import { Button, Check, Chip, EmptyState, Loading, Panel, Row } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface ProjectFormValues {
   name: string;
@@ -38,12 +17,12 @@ interface ProjectFormValues {
   note?: string;
 }
 
-/** GET /projects/:id —— 项目下的任务与账单 */
-interface ProjectDetail {
-  project: Project;
-  tasks: Task[];
-  entries: LedgerEntry[];
-}
+const STATUS_META: Record<ProjectStatus, { label: string; tone: "yellow" | "blue" | "default" | "green" }> = {
+  active: { label: "进行中", tone: "yellow" },
+  idea: { label: "想法", tone: "blue" },
+  paused: { label: "暂停", tone: "default" },
+  done: { label: "已完成", tone: "green" },
+};
 
 function yuan(n: number): string {
   return `¥${n.toFixed(2)}`;
@@ -57,6 +36,7 @@ export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [form] = Form.useForm<ProjectFormValues>();
+  const grid = useStagger<HTMLDivElement>();
 
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
   const detail = useQuery({
@@ -67,13 +47,13 @@ export function ProjectsPage() {
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["projects"] });
     void qc.invalidateQueries({ queryKey: ["project-detail"] });
+    void qc.invalidateQueries({ queryKey: ["overview"] });
   };
 
   const toggleTask = useMutation({
     mutationFn: (id: number) => api.post(`/tasks/${id}/toggle`),
     onSuccess: invalidate,
   });
-
   const create = useMutation({
     mutationFn: (body: ProjectFormValues) => api.post("/projects", body),
     onSuccess: () => {
@@ -127,88 +107,111 @@ export function ProjectsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="PROJECTS"
         title="项目档案"
-        description="每个项目一个状态、一个下一步、一个入口"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-            新建项目
-          </Button>
-        }
+        desc="每个项目一个状态、一个下一步、一个入口"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>新建项目</Button>}
       />
 
-      <div className="mt-3">
-        <Segmented
-          value={filter}
-          onChange={(v) => setFilter(v as "all" | ProjectStatus)}
-          options={[
-            { label: "全部", value: "all" },
-            { label: "进行中", value: "active" },
-            { label: "想法", value: "idea" },
-            { label: "暂停", value: "paused" },
-            { label: "已完成", value: "done" },
-          ]}
-        />
+      <div className="filter-bar">
+        <div className="seg-ctl">
+          <button type="button" className={filter === "all" ? "on" : undefined} onClick={() => setFilter("all")}>
+            全部
+          </button>
+          {(Object.keys(STATUS_META) as ProjectStatus[]).map((s) => (
+            <button key={s} type="button" className={filter === s ? "on" : undefined} onClick={() => setFilter(s)}>
+              {STATUS_META[s].label}
+            </button>
+          ))}
+        </div>
+        <span className="mono" style={{ marginLeft: "auto", fontSize: "var(--fs-xs)", color: "var(--text-3)" }}>
+          {rows.length} 个
+        </span>
       </div>
 
       {projects.isLoading ? (
-        <div className="py-16 text-center"><Skeleton active paragraph={{ rows: 6 }} /></div>
+        <Loading label="LOADING PROJECTS" />
       ) : rows.length === 0 ? (
-        <div className="card-modern mt-4">
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有项目，先把正在推进的事登记进来" />
+        <div className="panel" style={{ marginTop: 14 }}>
+          <EmptyState code="NO PROJECTS">还没有项目，先把正在推进的事登记进来</EmptyState>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div ref={grid.ref} className={`card-grid ${grid.className}`}>
           {rows.map((p) => {
             const meta = STATUS_META[p.status];
             return (
-              <section key={p.id} className="card-modern card-hover p-5">
-                <header className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Typography.Text strong className="!text-[15px]">{p.name}</Typography.Text>
-                      <Tag color={meta.color} className="!m-0">{meta.label}</Tag>
+              <article className="card" key={p.id}>
+                <div className="card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <h3 className="card-title">{p.name}</h3>
+                      <Chip tone={meta.tone === "default" ? "default" : meta.tone}>{meta.label}</Chip>
                     </div>
-                    <div className="mt-1 text-xs text-neutral-500">
-                      {p.nextAction ? `下一步：${p.nextAction}` : "还没写下下一步"}
-                      {p.dueDay && <span className="ml-2 text-neutral-400">截止 {p.dueDay}</span>}
+                    <div className="card-meta">
+                      <span>{p.nextAction ? `下一步：${p.nextAction}` : "还没写下下一步"}</span>
+                      {p.dueDay && <span>截止 {p.dueDay}</span>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Tooltip title="查看任务与账单">
-                      <Button type="text" size="small" icon={<FolderOpenOutlined />} onClick={() => setDetailId(p.id)} aria-label="详情" />
-                    </Tooltip>
+                  <div className="card-actions">
+                    <Button variant="icon" ariaLabel="详情" onClick={() => setDetailId(p.id)} icon={<FolderOpenOutlined />} />
                     {p.entryUrl && (
-                      <Tooltip title="打开入口">
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<ExportOutlined />}
-                          onClick={() => window.open(p.entryUrl!, "_blank", "noopener")}
-                        />
-                      </Tooltip>
+                      <Button
+                        variant="icon"
+                        ariaLabel="打开入口"
+                        onClick={() => window.open(p.entryUrl!, "_blank", "noopener")}
+                        icon={<ExportOutlined />}
+                      />
                     )}
-                    <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEditor(p)} aria-label="编辑" />
-                    <Popconfirm title="删除项目？关联的任务与账单会保留。" okText="删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate(p.id)}>
-                      <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label="删除" />
+                    <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(p)} icon={<EditOutlined />} />
+                    <Popconfirm
+                      title="删除项目？"
+                      description="关联的任务与账单会保留。"
+                      okText="删除"
+                      cancelText="取消"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() => remove.mutate(p.id)}
+                    >
+                      <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
                     </Popconfirm>
                   </div>
-                </header>
+                </div>
 
-                <div className="mt-3 flex items-center gap-5 text-[13px]">
-                  <span className="text-neutral-500">未完成任务 <b className="tabular-nums text-neutral-800 dark:text-neutral-100">{p.openTaskCount}</b></span>
-                  <span className="text-neutral-500">收入 <b className="tabular-nums" style={{ color: "#059669" }}>{yuan(p.incomeYuan)}</b></span>
-                  <span className="text-neutral-500">支出 <b className="tabular-nums text-neutral-800 dark:text-neutral-100">{yuan(p.expenseYuan)}</b></span>
-                  <span className="ml-auto text-neutral-500">
+                <div className="card-foot">
+                  <span>
+                    未完成任务 <b>{p.openTaskCount}</b>
+                  </span>
+                  <span>
+                    收入 <b style={{ color: "var(--green)" }}>{yuan(p.incomeYuan)}</b>
+                  </span>
+                  <span>
+                    支出 <b>{yuan(p.expenseYuan)}</b>
+                  </span>
+                  <span style={{ marginLeft: "auto" }}>
                     盈亏{" "}
-                    <b className="tabular-nums" style={{ color: p.profitYuan >= 0 ? "#059669" : "#dc2626" }}>
-                      {p.profitYuan >= 0 ? "+" : ""}{yuan(p.profitYuan)}
+                    <b style={{ color: p.profitYuan >= 0 ? "var(--green)" : "var(--red)" }}>
+                      {p.profitYuan >= 0 ? "+" : ""}
+                      {yuan(p.profitYuan)}
                     </b>
                   </span>
                 </div>
 
-                {p.note && <p className="mt-2 line-clamp-2 text-xs text-neutral-500">{p.note}</p>}
-              </section>
+                {p.note && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      fontSize: "var(--fs-xs)",
+                      color: "var(--text-3)",
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {p.note}
+                  </div>
+                )}
+              </article>
             );
           })}
         </div>
@@ -227,19 +230,14 @@ export function ProjectsPage() {
         destroyOnHidden
         confirmLoading={create.isPending || update.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <div className="grid grid-cols-[1fr_120px] gap-x-3">
             <Form.Item name="name" label="项目名称" rules={[{ required: true, message: "名称不能为空" }]}>
               <Input placeholder="比如：LifeOS 迭代" maxLength={120} />
             </Form.Item>
             <Form.Item name="status" label="状态">
               <Select
-                options={[
-                  { value: "active", label: "进行中" },
-                  { value: "idea", label: "想法" },
-                  { value: "paused", label: "暂停" },
-                  { value: "done", label: "已完成" },
-                ]}
+                options={(Object.keys(STATUS_META) as ProjectStatus[]).map((s) => ({ value: s, label: STATUS_META[s].label }))}
               />
             </Form.Item>
           </div>
@@ -260,7 +258,6 @@ export function ProjectsPage() {
         </Form>
       </Modal>
 
-      {/* 项目详情抽屉：任务 + 账单 */}
       <Drawer
         title={detail.data?.project.name ?? "项目详情"}
         placement="right"
@@ -269,56 +266,51 @@ export function ProjectsPage() {
         onClose={() => setDetailId(null)}
       >
         {detail.isLoading || !detail.data ? (
-          <Skeleton active paragraph={{ rows: 8 }} />
+          <Loading label="LOADING" />
         ) : (
-          <div className="flex flex-col gap-6">
-            <section>
-              <Typography.Text strong className="text-[14px]">
-                任务（{detail.data.tasks.length}）
-              </Typography.Text>
+          <div>
+            <div className="drawer-sec">
+              <h3 className="drawer-sec-title">任务（{detail.data.tasks.length}）</h3>
               {detail.data.tasks.length === 0 ? (
-                <Empty className="py-6" image={Empty.PRESENTED_IMAGE_SIMPLE} description="这个项目下还没有任务" />
+                <EmptyState code="NO TASKS">这个项目下还没有任务</EmptyState>
               ) : (
-                <ul className="mt-2 divide-y divide-black/5 dark:divide-white/5">
-                  {detail.data.tasks.map((t) => (
-                    <li key={t.id} className="flex items-center gap-3 py-2.5">
-                      <Checkbox checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} />
-                      <span className={`min-w-0 flex-1 truncate text-[14px] ${t.doneAt ? "text-neutral-400 line-through" : ""}`}>
-                        {t.title}
-                      </span>
-                      {t.dueDay && <span className="shrink-0 text-xs text-neutral-400">{t.dueDay.slice(5)}</span>}
-                    </li>
+                <div className="panel">
+                  {detail.data.tasks.map((t: Task) => (
+                    <Row
+                      key={t.id}
+                      done={Boolean(t.doneAt)}
+                      title={t.title}
+                      right={t.dueDay ? <span style={{ color: "var(--text-3)" }}>{t.dueDay.slice(5)}</span> : undefined}
+                    >
+                      <Check checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} label={t.title} />
+                    </Row>
                   ))}
-                </ul>
+                </div>
               )}
-            </section>
+            </div>
 
-            <section>
-              <Typography.Text strong className="text-[14px]">
-                收支（{detail.data.entries.length}）
-              </Typography.Text>
+            <div className="drawer-sec">
+              <h3 className="drawer-sec-title">收支（{detail.data.entries.length}）</h3>
               {detail.data.entries.length === 0 ? (
-                <Empty className="py-6" image={Empty.PRESENTED_IMAGE_SIMPLE} description="这个项目下还没有账单" />
+                <EmptyState code="NO ENTRIES">这个项目下还没有账单</EmptyState>
               ) : (
-                <ul className="mt-2 divide-y divide-black/5 dark:divide-white/5">
-                  {detail.data.entries.map((e) => (
-                    <li key={e.id} className="flex items-center gap-3 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px]">{e.category}</div>
-                        <div className="text-xs text-neutral-400">
-                          {e.spentOn}
-                          {e.memo && ` · ${e.memo}`}
-                        </div>
-                      </div>
-                      <span className="tabular-nums text-[14px]" style={{ color: e.kind === "income" ? "#059669" : "inherit" }}>
-                        {e.kind === "income" ? "+" : "-"}
-                        {yuan(e.cents / 100)}
-                      </span>
-                    </li>
+                <div className="panel">
+                  {detail.data.entries.map((e: LedgerEntry) => (
+                    <Row
+                      key={e.id}
+                      title={e.category}
+                      sub={`${e.spentOn}${e.memo ? ` · ${e.memo}` : ""}`}
+                      right={
+                        <span className="mono" style={{ color: e.kind === "income" ? "var(--green)" : "var(--text)" }}>
+                          {e.kind === "income" ? "+" : "-"}
+                          {yuan(e.cents / 100)}
+                        </span>
+                      }
+                    />
                   ))}
-                </ul>
+                </div>
               )}
-            </section>
+            </div>
           </div>
         )}
       </Drawer>

@@ -1,0 +1,199 @@
+/**
+ * 基础样式：reset 补充、全局排版、滚动条、底层技术纹理
+ * 依赖 tokens.css，必须在 tailwind base 之后加载以覆盖 preflight。
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--f-sans);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+/* AntD 的 App 包裹层必须占满高度，否则内部 h-full 布局塌陷 */
+.ant-app {
+  height: 100%;
+}
+
+/* 数字等宽，金额与计数列更好读 */
+.tnum,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 大写微标签：拉宽字距 */
+.label-caps {
+  font-family: var(--f-display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+
+/* 选中文字用主题黄 */
+::selection {
+  background: rgba(255, 230, 0, 0.26);
+  color: var(--text);
+}
+
+/* 键盘焦点必须可见且不被裁切 */
+:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* ───────── 细滚动条 ───────── */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ───────── 底层技术纹理（≤3 套，低对比，不干扰内容） ───────── */
+.fx-grid {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.fx-contours {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background: repeating-radial-gradient(
+    circle at 78% 22%,
+    transparent 0 38px,
+    rgba(255, 255, 255, 0.028) 38px 39px
+  );
+}
+
+/* 扫描线：缓慢下移，到达底部淡出，不留残留 */
+.fx-scanline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 140px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(255, 230, 0, 0.035) 60%,
+    rgba(255, 230, 0, 0.07) 96%,
+    transparent
+  );
+  animation: fx-scan 9s linear infinite;
+}
+@keyframes fx-scan {
+  0% {
+    transform: translateY(-160px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+/* 光标追光：局部光影反馈，非永久背景 */
+.fx-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle, rgba(255, 230, 0, 0.055), transparent 62%);
+  transform: translate3d(var(--mx, 50vw), var(--my, 50vh), 0);
+  transition: transform 0.5s var(--ease);
+  will-change: transform;
+}
+
+/* 幽灵字体：巨型轮廓字索引区块，不与真实标题竞争 */
+.ghost-num {
+  position: absolute;
+  font-family: var(--f-display);
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+  user-select: none;
+  letter-spacing: -0.02em;
+}
+
+/* 进度 / 状态指示灯 */
+.pulse-dot {
+  width: 5px;
+  height: 5px;
+  display: inline-block;
+  background: var(--green);
+  animation: fx-pulse 2.2s ease-in-out infinite;
+}
+@keyframes fx-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+/* 尊重系统的减少动效设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

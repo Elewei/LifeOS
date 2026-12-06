@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, DatePicker, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Segmented, Spin, Tag, Typography } from "antd";
-import { CheckOutlined, DeleteOutlined, EditOutlined, MoreOutlined, PauseOutlined, PlusOutlined, RollbackOutlined } from "@ant-design/icons";
+import { App, DatePicker, Dropdown, Form, Input, InputNumber, Modal } from "antd";
+import { CheckOutlined, DeleteOutlined, EditOutlined, MoreOutlined, PauseOutlined, RollbackOutlined } from "@ant-design/icons";
 import { GOAL_STATUSES, GOAL_STATUS_LABEL, type GoalStatus } from "@lifeos/shared";
 import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { deadlineLabel } from "../lib/format";
 import type { Goal } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Button, Chip, EmptyState, Loading, SegBar, segFilled } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface GoalFormValues {
   title: string;
@@ -17,10 +19,10 @@ interface GoalFormValues {
   deadline?: dayjs.Dayjs | null;
 }
 
-const STAGE_TAG: Record<GoalStatus, { color: string; label: string }> = {
-  active: { color: "green", label: GOAL_STATUS_LABEL.active },
-  done: { color: "blue", label: GOAL_STATUS_LABEL.done },
-  archived: { color: "default", label: GOAL_STATUS_LABEL.archived },
+const STAGE_CHIP: Record<GoalStatus, { tone: "yellow" | "green" | "default"; label: string }> = {
+  active: { tone: "yellow", label: GOAL_STATUS_LABEL.active },
+  done: { tone: "green", label: GOAL_STATUS_LABEL.done },
+  archived: { tone: "default", label: GOAL_STATUS_LABEL.archived },
 };
 
 export function GoalsPage() {
@@ -31,6 +33,7 @@ export function GoalsPage() {
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<GoalFormValues>();
   const [bumpDraft, setBumpDraft] = useState<Record<number, number>>({});
+  const grid = useStagger<HTMLDivElement>();
 
   const goals = useQuery({ queryKey: ["goals"], queryFn: () => api.get<Goal[]>("/goals") });
 
@@ -62,7 +65,7 @@ export function GoalsPage() {
     onSuccess: (g: Goal) => {
       invalidate();
       setBumpDraft((d) => ({ ...d, [g.id]: 0 }));
-      if (g.stage === "done") void message.success("🎉 目标达成！");
+      if (g.stage === "done") void message.success("目标达成！");
     },
     onError: (e: Error) => void message.error(e.message),
   });
@@ -107,56 +110,57 @@ export function GoalsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="GOALS"
         title="目标进度"
-        description="把大目标拆成小进度，一天天靠近"
-        extra={
+        desc="把大目标拆成小进度，一天天靠近"
+        actions={
           <>
-            <Segmented
-              value={stageFilter}
-              onChange={(v) => setStageFilter(v as "all" | GoalStatus)}
-              options={[
-                { label: "全部", value: "all" },
-                { label: "进行中", value: "active" },
-                { label: "已达成", value: "done" },
-                { label: "已搁置", value: "archived" },
-              ]}
-            />
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-              新建目标
-            </Button>
+            <div className="seg-ctl">
+              <button type="button" className={stageFilter === "all" ? "on" : undefined} onClick={() => setStageFilter("all")}>
+                全部
+              </button>
+              {GOAL_STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={stageFilter === s ? "on" : undefined}
+                  onClick={() => setStageFilter(s)}
+                >
+                  {GOAL_STATUS_LABEL[s]}
+                </button>
+              ))}
+            </div>
+            <Button variant="primary" onClick={() => openEditor(null)}>新建目标</Button>
           </>
         }
       />
 
       {goals.isLoading ? (
-        <div className="py-16 text-center">
-          <Spin />
-        </div>
+        <Loading label="LOADING GOALS" />
       ) : visible.length === 0 ? (
-        <div className="card-modern mt-4">
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有目标，立一个吧" />
+        <div className="panel" style={{ marginTop: 14 }}>
+          <EmptyState code="NO GOALS">还没有目标，立一个吧</EmptyState>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div ref={grid.ref} className={`card-grid ${grid.className}`}>
           {visible.map((g) => {
             const percent = Math.min(100, Math.round((g.progressValue / g.targetValue) * 100));
             const deadline = deadlineLabel(g.deadline);
             const delta = bumpDraft[g.id] ?? 0;
+            const chip = STAGE_CHIP[g.stage];
             return (
-              <section key={g.id} className="card-modern card-hover flex flex-col p-5">
-                <header className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Typography.Text strong className="!text-[15px]">
-                        {g.title}
-                      </Typography.Text>
-                      {g.stage !== "active" && <Tag color={STAGE_TAG[g.stage].color}>{STAGE_TAG[g.stage].label}</Tag>}
+              <article className="card" key={g.id}>
+                <div className="card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <h3 className="card-title">{g.title}</h3>
+                      {g.stage !== "active" && <Chip tone={chip.tone === "default" ? "default" : chip.tone}>{chip.label}</Chip>}
                     </div>
                     {g.why && (
-                      <Typography.Paragraph type="secondary" className="!mb-0 mt-1 text-xs" ellipsis={{ rows: 1 }}>
+                      <div className="card-meta" style={{ display: "block" }}>
                         {g.why}
-                      </Typography.Paragraph>
+                      </div>
                     )}
                   </div>
                   <Dropdown
@@ -166,9 +170,7 @@ export function GoalsPage() {
                         ...(g.stage === "active"
                           ? [{ key: "done", icon: <CheckOutlined />, label: "标记达成" }]
                           : [{ key: "reactivate", icon: <RollbackOutlined />, label: "重新进行" }]),
-                        ...(g.stage !== "archived"
-                          ? [{ key: "archive", icon: <PauseOutlined />, label: "搁置" }]
-                          : []),
+                        ...(g.stage !== "archived" ? [{ key: "archive", icon: <PauseOutlined />, label: "搁置" }] : []),
                         { type: "divider" as const },
                         { key: "delete", icon: <DeleteOutlined />, label: "删除", danger: true },
                       ],
@@ -181,42 +183,32 @@ export function GoalsPage() {
                       },
                     }}
                   >
-                    <Button type="text" size="small" icon={<MoreOutlined />} aria-label="更多操作" />
+                    <Button variant="icon" ariaLabel="更多操作" icon={<MoreOutlined />} />
                   </Dropdown>
-                </header>
+                </div>
 
-                {/* 进度 */}
-                <div className="mt-4">
-                  <div className="mb-1.5 flex items-end justify-between">
-                    <span className="tabular-nums text-2xl font-semibold">
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
+                    <span className="mono" style={{ fontSize: "var(--fs-2xl)", fontWeight: 500 }}>
                       {g.progressValue}
-                      <span className="ml-1 text-sm font-normal text-neutral-400">
+                      <span style={{ fontSize: "var(--fs-md)", color: "var(--text-3)", fontWeight: 400, marginLeft: 6 }}>
                         / {g.targetValue} {g.unit ?? ""}
                       </span>
                     </span>
-                    <span className="tabular-nums text-[13px] font-medium" style={{ color: percent >= 100 ? "#10b981" : undefined }}>
+                    <span className="mono" style={{ color: percent >= 100 ? "var(--green)" : "var(--yellow)" }}>
                       {percent}%
                     </span>
                   </div>
-                  <Progress
-                    percent={percent}
-                    showInfo={false}
-                    size={["100%", 8]}
-                    strokeColor={percent >= 100 ? "#10b981" : { from: "#34d399", to: "#059669" }}
-                    trailColor="rgba(16,24,40,0.06)"
-                  />
+                  <SegBar filled={segFilled(percent)} />
                 </div>
 
-                {/* deadline + 推进 */}
-                <footer className="mt-4 flex items-center justify-between">
-                  <Typography.Text type={deadline?.urgent ? "danger" : "secondary"} className="text-xs">
-                    {deadline ? `⏳ ${deadline.text}` : "无截止日"}
-                  </Typography.Text>
+                <div className="card-foot">
+                  <span style={{ color: deadline?.urgent ? "var(--orange)" : undefined }}>
+                    {deadline ? deadline.text : "无截止日"}
+                  </span>
                   {g.stage === "active" && (
-                    <div className="flex items-center gap-1.5">
-                      <Button size="small" onClick={() => bumpGoal.mutate({ id: g.id, delta: 1 })}>
-                        +1
-                      </Button>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+                      <Button variant="ghost" onClick={() => bumpGoal.mutate({ id: g.id, delta: 1 })}>+1</Button>
                       <InputNumber
                         size="small"
                         value={delta || undefined}
@@ -224,25 +216,18 @@ export function GoalsPage() {
                         onChange={(v) => setBumpDraft((d) => ({ ...d, [g.id]: v ?? 0 }))}
                         style={{ width: 64 }}
                       />
-                      <Button
-                        size="small"
-                        type="primary"
-                        ghost
-                        disabled={!delta}
-                        onClick={() => bumpGoal.mutate({ id: g.id, delta: delta || 0 })}
-                      >
+                      <Button variant="ghost" disabled={!delta} onClick={() => bumpGoal.mutate({ id: g.id, delta: delta || 0 })}>
                         推进
                       </Button>
                     </div>
                   )}
-                </footer>
-              </section>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* 新建/编辑弹窗 */}
       <Modal
         title={editing ? "编辑目标" : "新建目标"}
         open={creating || Boolean(editing)}
@@ -256,7 +241,7 @@ export function GoalsPage() {
         destroyOnHidden
         confirmLoading={createGoal.isPending || updateGoal.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <Form.Item name="title" label="目标" rules={[{ required: true, message: "标题不能为空" }]}>
             <Input placeholder="比如：今年读完 12 本书" maxLength={120} />
           </Form.Item>

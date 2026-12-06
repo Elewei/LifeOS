@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, AutoComplete, Button, Dropdown, Empty, Form, Input, InputNumber, Modal, Popconfirm, Select, Spin, Typography } from "antd";
-import { DeleteOutlined, EditOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import { App, Form, Input, InputNumber, Modal, Popconfirm, Select } from "antd";
+import { DeleteOutlined, EditOutlined, MoreOutlined } from "@ant-design/icons";
 import { HABIT_CADENCES, HABIT_CADENCE_LABEL, localDay } from "@lifeos/shared";
 import { api } from "../lib/api";
 import type { HabitItem } from "../lib/types";
-import { PageHeader } from "../components/PageHeader";
+import { Bar, Button, Chip, EmptyState, Loading } from "../components/ui";
+import { useStagger } from "../components/motion/Reveal";
+import { PageHead } from "../components/layout/PageHead";
 
 interface HabitFormValues {
   name: string;
@@ -16,7 +18,6 @@ interface HabitFormValues {
 }
 
 const EMOJI_CHOICES = ["🌅", "📖", "💧", "🏃", "🧘", "💪", "🥗", "🌙", "✍️", "🎸", "🧹", "🗓️", "💊", "🌱"];
-const ACCENT_CHOICES = ["#10b981", "#f59e0b", "#6366f1", "#ec4899", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"];
 
 /** 近 28 天的日期列表（升序，最后一个是今天） */
 function last28Days(): string[] {
@@ -37,6 +38,7 @@ export function HabitsPage() {
   const [form] = Form.useForm<HabitFormValues>();
 
   const habits = useQuery({ queryKey: ["habits"], queryFn: () => api.get<HabitItem[]>("/habits") });
+  const grid = useStagger<HTMLDivElement>();
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["habits"] });
@@ -86,7 +88,7 @@ export function HabitsPage() {
       });
     } else {
       setCreating(true);
-      form.setFieldsValue({ name: "", emoji: "🌱", accent: "#10b981", cadence: "daily", weeklyGoal: 3 });
+      form.setFieldsValue({ name: "", emoji: "🌱", accent: "#ffe600", cadence: "daily", weeklyGoal: 3 });
     }
   };
 
@@ -103,127 +105,138 @@ export function HabitsPage() {
   const days = last28Days();
   const today = localDay();
   const cadence = Form.useWatch("cadence", form);
+  const rows = habits.data ?? [];
 
   return (
     <div>
-      <PageHeader
+      <PageHead
+        eyebrow="HABITS"
         title="习惯打卡"
-        description="小小的坚持，看得见的连击"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>
-            新建习惯
-          </Button>
-        }
+        desc="小小的坚持，看得见的连击"
+        actions={<Button variant="primary" onClick={() => openEditor(null)}>新建习惯</Button>}
       />
 
       {habits.isLoading ? (
-        <div className="py-16 text-center">
-          <Spin />
-        </div>
-      ) : (habits.data ?? []).length === 0 ? (
-        <div className="card-modern mt-4">
-          <Empty className="py-14" image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有习惯，建一个吧" />
+        <Loading label="LOADING HABITS" />
+      ) : rows.length === 0 ? (
+        <div className="panel" style={{ marginTop: 14 }}>
+          <EmptyState code="NO HABITS">还没有习惯，建一个吧</EmptyState>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {(habits.data ?? []).map((h) => {
+        <div ref={grid.ref} className={`card-grid ${grid.className}`}>
+          {rows.map((h) => {
             const checkedSet = new Set(h.recentDays);
+            // 进度：daily 用今日是否打卡；weekly 用本周次数 / 目标
+            const pct = h.cadence === "weekly" ? Math.min(1, h.weekCount / (h.weeklyGoal ?? 3)) : h.checkedToday ? 1 : 0;
             return (
-              <section key={h.id} className="card-modern card-hover p-5">
-                <header className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="flex h-11 w-11 items-center justify-center rounded-xl text-xl"
-                      style={{ background: `${h.accent}1a` }}
-                    >
-                      {h.emoji}
-                    </span>
-                    <div>
-                      <Typography.Text strong className="!text-[15px]">
+              <article className="card" key={h.id}>
+                <div className="card-head">
+                  <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                    <span style={{ fontSize: 22, lineHeight: 1 }}>{h.emoji}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 className="card-title" style={{ fontSize: "var(--fs-lg)" }}>
                         {h.name}
-                      </Typography.Text>
-                      <div className="mt-0.5 text-xs text-neutral-500">
-                        {HABIT_CADENCE_LABEL[h.cadence]}
-                        {h.cadence === "weekly" ? ` · 每周 ${h.weeklyGoal} 次` : ""}
+                      </h3>
+                      <div className="card-meta">
+                        <span>{HABIT_CADENCE_LABEL[h.cadence]}</span>
+                        {h.cadence === "weekly" && <span>每周 {h.weeklyGoal} 次</span>}
                       </div>
                     </div>
                   </div>
-                  <Dropdown
-                    menu={{
-                      items: [
-                        { key: "edit", icon: <EditOutlined />, label: "编辑" },
-                        { key: "delete", icon: <DeleteOutlined />, label: "删除", danger: true },
-                      ],
-                      onClick: ({ key }) => {
-                        if (key === "edit") openEditor(h);
-                        if (key === "delete") removeHabit.mutate(h.id);
-                      },
-                    }}
-                  >
-                    <Button type="text" size="small" icon={<MoreOutlined />} aria-label="更多操作" />
-                  </Dropdown>
-                </header>
+                  <div className="card-actions">
+                    <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(h)} icon={<EditOutlined />} />
+                    <Popconfirm
+                      title="删除这个习惯？"
+                      description="所有打卡记录会一并删除。"
+                      okText="删除"
+                      cancelText="取消"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() => removeHabit.mutate(h.id)}
+                    >
+                      <Button variant="icon" ariaLabel="删除" className="is-danger" icon={<DeleteOutlined />} />
+                    </Popconfirm>
+                  </div>
+                </div>
 
-                {/* 状态行 */}
-                <div className="mt-4 flex items-center justify-between">
+                <div className="card-foot">
                   {h.cadence === "daily" ? (
-                    <div className="text-[13px]">
-                      {h.streak > 0 ? (
-                        <span>
-                          <span style={{ color: h.accent }}>🔥 连续 {h.streak} 天</span>
-                        </span>
-                      ) : (
-                        <span className="text-neutral-500">今天开始，从 1 做起</span>
-                      )}
-                      <span className="ml-3 text-neutral-400">本月 {h.monthCount} 次</span>
-                    </div>
+                    <>
+                      <span>
+                        连续 <b>{h.streak}</b> 天
+                      </span>
+                      <span>
+                        本月 <b>{h.monthCount}</b> 次
+                      </span>
+                    </>
                   ) : (
-                    <div className="text-[13px]">
-                      <span style={{ color: h.accent }}>本周 {h.weekCount}/{h.weeklyGoal ?? 3}</span>
-                      <span className="ml-3 text-neutral-400">本月 {h.monthCount} 次</span>
-                    </div>
+                    <>
+                      <span>
+                        本周 <b>{h.weekCount}</b>/{h.weeklyGoal ?? 3}
+                      </span>
+                      <span>
+                        连续 <b>{h.streak}</b> 周
+                      </span>
+                    </>
                   )}
                   <Button
-                    type={h.checkedToday ? "default" : "primary"}
-                    size="small"
+                    variant={h.checkedToday ? "ghost" : "primary"}
                     onClick={() => toggleCheck.mutate({ id: h.id })}
-                    loading={toggleCheck.isPending && toggleCheck.variables?.id === h.id}
+                    disabled={toggleCheck.isPending && toggleCheck.variables?.id === h.id}
+                    className="ml-auto"
                   >
                     {h.checkedToday ? "已打卡 ✓" : "打卡"}
                   </Button>
                 </div>
 
-                {/* 28 天日历条 */}
-                <div className="mt-4 flex items-end justify-between gap-[3px]">
-                  {days.map((d) => {
-                    const checked = checkedSet.has(d);
-                    const isToday = d === today;
-                    return (
-                      <Popconfirm
-                        key={d}
-                        title={`${checked ? "取消这一天" : "补打卡"} ${d.slice(5)}？`}
-                        okText="确定"
-                        cancelText="算了"
-                        onConfirm={() => toggleCheck.mutate({ id: h.id, day: d })}
-                      >
-                        <button
-                          type="button"
-                          aria-label={`${d} ${checked ? "已打卡" : "未打卡"}`}
-                          className="h-6 flex-1 rounded-[4px] transition hover:opacity-80"
-                          style={{
-                            background: checked ? h.accent : isToday ? `${h.accent}30` : "rgba(16,24,40,0.06)",
-                            outline: isToday ? `1px solid ${h.accent}88` : undefined,
-                          }}
-                        />
-                      </Popconfirm>
-                    );
-                  })}
+                <div style={{ marginTop: 10 }}>
+                  <Bar value={pct} />
                 </div>
-                <div className="mt-2 flex justify-between text-[11px] text-neutral-400">
-                  <span>28 天前</span>
-                  <span>今天</span>
+
+                {/* 28 天日历条：可补打卡 */}
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ display: "flex", alignItems: "flex-end", gap: 2 }}>
+                    {days.map((d) => {
+                      const checked = checkedSet.has(d);
+                      const isToday = d === today;
+                      return (
+                        <Popconfirm
+                          key={d}
+                          title={`${checked ? "取消这一天" : "补打卡"} ${d.slice(5)}？`}
+                          okText="确定"
+                          cancelText="算了"
+                          onConfirm={() => toggleCheck.mutate({ id: h.id, day: d })}
+                        >
+                          <button
+                            type="button"
+                            aria-label={`${d} ${checked ? "已打卡" : "未打卡"}`}
+                            style={{
+                              flex: 1,
+                              height: 22,
+                              padding: 0,
+                              border: isToday ? "1px solid var(--yellow)" : "1px solid transparent",
+                              background: checked ? "var(--yellow)" : "var(--line-2)",
+                              cursor: "pointer",
+                              transition: "background var(--t-fast) var(--ease)",
+                            }}
+                          />
+                        </Popconfirm>
+                      );
+                    })}
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      marginTop: 6,
+                      fontSize: "var(--fs-micro)",
+                      color: "var(--text-4)",
+                    }}
+                  >
+                    <span>28 天前</span>
+                    <span>今天</span>
+                  </div>
                 </div>
-              </section>
+              </article>
             );
           })}
         </div>
@@ -242,30 +255,14 @@ export function HabitsPage() {
         destroyOnHidden
         confirmLoading={createHabit.isPending || updateHabit.isPending}
       >
-        <Form form={form} layout="vertical" className="!pt-2">
+        <Form form={form} layout="vertical">
           <Form.Item name="name" label="名称" rules={[{ required: true, message: "名称不能为空" }]}>
             <Input placeholder="比如：早起 7:00" maxLength={60} />
           </Form.Item>
           <Form.Item name="emoji" label="图标">
-            <Select>
-              {EMOJI_CHOICES.map((e) => (
-                <Select.Option key={e} value={e}>
-                  <span className="text-lg">{e}</span>
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="accent" label="主题色">
-            <Select>
-              {ACCENT_CHOICES.map((c) => (
-                <Select.Option key={c} value={c}>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-4 w-4 rounded-full" style={{ background: c }} />
-                    {c}
-                  </span>
-                </Select.Option>
-              ))}
-            </Select>
+            <Select
+              options={EMOJI_CHOICES.map((e) => ({ value: e, label: e }))}
+            />
           </Form.Item>
           <div className="grid grid-cols-2 gap-x-3">
             <Form.Item name="cadence" label="节奏" initialValue="daily">
@@ -277,6 +274,10 @@ export function HabitsPage() {
               </Form.Item>
             )}
           </div>
+          {/* accent 字段保留但不再作为视觉主色：终末地风格里颜色是语义信号，不做装饰 */}
+          <Form.Item name="accent" hidden>
+            <Input />
+          </Form.Item>
         </Form>
       </Modal>
     </div>
