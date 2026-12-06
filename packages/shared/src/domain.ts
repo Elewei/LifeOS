@@ -58,3 +58,14 @@ export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
   done: "已达成",
   archived: "已搁置",
 };
+
+/** 健康记录 —— 运动类型 */
+export const EXERCISE_KINDS = ["跑步", "力量", "骑行", "游泳", "球类", "其他"] as const;
+export type ExerciseKind = (typeof EXERCISE_KINDS)[number];
+
+/** 健康目标基线（设计稿基线：周运动 150 分钟 / 睡眠 7.5h） */
+export const HEALTH_GOALS = {
+  weeklyExerciseMinutes: 150,
+  sleepMinutes: 450, // 7.5h
+  weightLossKgPerWeek: 0.5, // 参考缓降速度，仅用于解读提示
+} as const;

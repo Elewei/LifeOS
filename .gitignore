@@ -24,3 +24,6 @@ coverage/
 # editor
 .idea/
 .vscode/
+
+# WorkBuddy 项目数据（会话记忆等，不入库）
+.workbuddy/
