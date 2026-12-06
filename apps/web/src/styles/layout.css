@@ -72,26 +72,6 @@
   margin-top: 9px;
 }
 
-/* 草：品牌区的固定元素，两个主题下都保留 */
-.side-grass {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 11px;
-  border-top: 1px solid var(--line);
-}
-.side-grass-emoji {
-  font-size: 15px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.side-grass-note {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  line-height: 1.5;
-}
-
 /* 检索入口 */
 .side-search {
   margin: 12px 12px 2px;
