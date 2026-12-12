@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "build": "nest build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.seed.json",
     "dev": "pnpm --filter @lifeos/shared build && nest start --watch",
-    "start": "node dist/main.js",
+    "start": "LIFEOS_SERVE_WEB=1 node dist/main.js",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",

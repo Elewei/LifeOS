@@ -17,6 +17,8 @@ export const PREFETCH_ROUTES: Record<string, { key: unknown[]; url: string }[]> 
   "/tasks": [
     { key: ["tasks", "open", undefined, undefined], url: "/tasks?view=open" },
     { key: ["task-tags"], url: "/tasks/tags" },
+    // 任务表单的"所属项目 / 里程碑"下拉要用到项目列表
+    { key: ["projects"], url: "/projects" },
   ],
   "/calendar": [{ key: ["tasks-calendar", currentMonthKey()], url: `/tasks/calendar?month=${currentMonthKey()}` }],
   "/habits": [{ key: ["habits"], url: "/habits" }],

@@ -4,7 +4,7 @@ import { App, Drawer, Form, Input, Modal, Popconfirm, Select } from "antd";
 import { DeleteOutlined, EditOutlined, ExportOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import { api } from "../lib/api";
 import type { LedgerEntry, Project, ProjectDetail, ProjectStatus, Task } from "../lib/types";
-import { Button, Check, Chip, EmptyState, Loading, Panel, Row } from "../components/ui";
+import { Button, Check, Chip, EmptyState, Loading, Panel, Row, SkeletonCards } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
 import { PageHead } from "../components/layout/PageHead";
 
@@ -131,7 +131,7 @@ export function ProjectsPage() {
       </div>
 
       {projects.isLoading ? (
-        <Loading label="LOADING PROJECTS" />
+        <SkeletonCards count={3} />
       ) : rows.length === 0 ? (
         <div className="panel" style={{ marginTop: 14 }}>
           <EmptyState code="NO PROJECTS">还没有项目，先把正在推进的事登记进来</EmptyState>

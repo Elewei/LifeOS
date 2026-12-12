@@ -10,7 +10,10 @@
     "build": "pnpm --filter @lifeos/shared build && pnpm --filter @lifeos/api build && pnpm --filter @lifeos/web build",
     "db:migrate": "pnpm --filter @lifeos/api db:migrate",
     "db:seed": "pnpm --filter @lifeos/api db:seed",
-    "db:studio": "pnpm --filter @lifeos/api db:studio"
+    "db:studio": "pnpm --filter @lifeos/api db:studio",
+    "start": "pnpm build && pnpm --filter @lifeos/api start",
+    "serve": "pnpm --filter @lifeos/api start",
+    "bundle:report": "pnpm --filter @lifeos/web exec node scripts/bundle-report.mjs"
   },
   "engines": {
     "node": ">=20"

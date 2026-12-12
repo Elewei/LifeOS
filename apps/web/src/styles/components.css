@@ -994,9 +994,9 @@
   }
 }
 
-/* 骨架屏 */
+/* 骨架屏：占位块比所在面板（--surface）略深，深浅两套主题下都看得见 */
 .skeleton {
-  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
+  background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
@@ -1007,6 +1007,88 @@
   100% {
     background-position: -200% 0;
   }
+}
+.sk {
+  display: block;
+  flex-shrink: 0;
+}
+.sk-cards {
+  margin-top: 14px;
+}
+.sk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 148px;
+}
+.sk-card-num {
+  margin-top: 2px;
+}
+.sk-card-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+.sk-row {
+  gap: 11px;
+}
+.sk-cb {
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--line-3);
+  flex-shrink: 0;
+}
+.sk-row-right {
+  margin-left: auto;
+}
+.sk-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+  min-height: 92px;
+}
+.sk-kpi-num {
+  margin: 10px 0;
+}
+
+/* ══════════ 加载进度条 ══════════
+   路由切换（含懒加载页面代码）与数据请求期间显示；先快后慢逼近 92%，
+   全部就绪后补到 100% 再淡出。短于 60ms 的请求不出现，避免闪一下。 */
+.loadbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 1200;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.loadbar.is-run,
+.loadbar.is-done {
+  opacity: 1;
+}
+.loadbar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--yellow);
+  transition: width 120ms linear;
+}
+.loadbar.is-done > i {
+  background: var(--green);
+  transition: width 160ms var(--ease);
+}
+.loadbar-tag {
+  position: absolute;
+  right: 14px;
+  top: 7px;
+  font-family: var(--f-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.16em;
+  color: var(--yellow-ink);
 }
 
 /* ══════════ 迷你走势 ══════════ */

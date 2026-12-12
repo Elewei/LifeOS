@@ -7,7 +7,7 @@ import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { deadlineLabel } from "../lib/format";
 import type { Goal } from "../lib/types";
-import { Button, Chip, EmptyState, Loading, SegBar, segFilled } from "../components/ui";
+import { Button, Chip, EmptyState, SegBar, SkeletonCards, segFilled } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
 import { PageHead } from "../components/layout/PageHead";
 
@@ -147,7 +147,7 @@ export function GoalsPage() {
       />
 
       {goals.isLoading ? (
-        <Loading label="LOADING GOALS" />
+        <SkeletonCards count={6} />
       ) : visible.length === 0 ? (
         <div className="panel" style={{ marginTop: 14 }}>
           <EmptyState code="NO GOALS">还没有目标，立一个吧</EmptyState>

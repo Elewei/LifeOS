@@ -21,37 +21,19 @@ export default defineConfig({
       transformMixedEsModules: true,
     },
     rollupOptions: {
-      output: {
-        /**
-         * 手动分包：把不常变的依赖拆成独立 chunk，浏览器可长期缓存。
-         * 拆包前 16 个页面 + 全部 AntD 打进单个 1196KB 文件，
-         * 首屏被迫下载全部；拆包后首屏只拿 react + 今日页。
-         *
-         * - react: 框架核心，永不变
-         * - antd: 组件库，占 bundle 最大头
-         * - icons: 图标库
-         * - vendor: 其余第三方（query/router/dayjs）
-         */
-        /**
-         * 只手动拆 antd（占 bundle 最大头、且不常变），其余交给 Rollup
-         * 自动分包。
-         *
-         * 不要手动拆 react：强制分组会打断模块初始化顺序，产生
-         * "Cannot read properties of undefined (reading 'createContext')"
-         * 这类循环依赖错误。
-         */
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return;
-          if (
-            id.includes("node_modules/antd/") ||
-            id.includes("@ant-design") ||
-            id.includes("@rc-component") ||
-            /node_modules\/rc-[a-z-]+\//.test(id)
-          ) {
-            return "antd";
-          }
-        },
-      },
+      /**
+       * 分包交给 Rollup 按动态导入边界自动切分。
+       *
+       * 不要手动拆 react：强制分组会打断模块初始化顺序，产生
+       * "Cannot read properties of undefined (reading 'createContext')"
+       * 这类循环依赖错误。
+       *
+       * 也不要把 antd 强制并成一个 chunk：入口（ConfigProvider / App）会
+       * 静态引用它，结果日期选择器、表单等只有懒加载页面才用的组件全部
+       * 跟着首屏下载。自动切分后，这些组件只进入实际使用它们的页面分块。
+       */
     },
+    // 构建清单：核对"首屏必须下载多少"用（node scripts/bundle-report.mjs）
+    manifest: true,
   },
 });

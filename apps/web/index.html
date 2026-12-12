@@ -14,6 +14,60 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="LifeOS — 个人生活工作台" />
     <title>LifeOS · 个人生活工作台</title>
+    <style>
+      /* 启动指示：不依赖任何 JS/CSS 文件，HTML 一到就显示。
+         React 首次提交时整个替换掉。顺带盖住页面底色，避免深色主题下白闪。 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.22em;
+        background: #16181a;
+        color: rgba(240, 242, 243, 0.55);
+      }
+      html[data-theme="light"] #boot {
+        background: #eeede9;
+        color: rgba(22, 24, 26, 0.55);
+      }
+      #boot i {
+        display: block;
+        width: 120px;
+        height: 2px;
+        background: rgba(128, 128, 128, 0.25);
+        overflow: hidden;
+      }
+      #boot i::after {
+        content: "";
+        display: block;
+        width: 40%;
+        height: 100%;
+        background: #ffe600;
+        animation: boot-scan 1.1s ease-in-out infinite;
+      }
+      html[data-theme="light"] #boot i::after {
+        background: #d9a400;
+      }
+      @keyframes boot-scan {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot i::after {
+          animation: none;
+          width: 100%;
+        }
+      }
+    </style>
     <script>
       // 首帧主题：在样式加载前同步读取，避免深色闪烁
       (function () {
@@ -27,7 +81,12 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" aria-hidden="true">
+        <span>LIFE·OS</span>
+        <i></i>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

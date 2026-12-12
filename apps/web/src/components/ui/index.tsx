@@ -293,6 +293,81 @@ export function Loading({ label = "LOADING" }: { label?: string }) {
   return <div className="loading">{label}</div>;
 }
 
+/* ───────── Skeleton：加载占位 ─────────
+   与真实内容同构的占位块：数据或页面代码还没到时先撑住版面，
+   比"转圈 + LOADING"更早给出"页面结构已就位"的反馈，也避免内容到达时跳动。 */
+export function Sk({ w = "100%", h = 12, className = "" }: { w?: number | string; h?: number | string; className?: string }) {
+  return (
+    <span className={`skeleton sk ${className}`.trim()} style={{ width: w, height: h }} aria-hidden="true" />
+  );
+}
+
+/** 卡片网格骨架（目标 / 项目等卡片型页面） */
+export function SkeletonCards({ count = 6, className = "" }: { count?: number; className?: string }) {
+  return (
+    <div className={`card-grid sk-cards ${className}`.trim()} aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="card sk-card" key={i}>
+          <Sk w={`${34 + ((i * 7) % 5) * 6}%`} h={15} />
+          <Sk w="30%" h={22} className="sk-card-num" />
+          <Sk w="100%" h={6} />
+          <span className="sk-card-foot">
+            <Sk w={64} h={11} />
+            <Sk w={64} h={11} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 列表行骨架（任务 / 流水等列表型区块） */
+export function SkeletonRows({ count = 6 }: { count?: number }) {
+  return (
+    <div aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="row sk-row" key={i}>
+          <span className="sk-cb" />
+          <Sk w={`${62 - (i % 3) * 11}%`} h={13} />
+          <Sk w={44} h={11} className="sk-row-right" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 面板骨架：面板头 + 若干行（今日页等仪表盘区块） */
+export function SkeletonPanel({ title = 96, rows = 3 }: { title?: number; rows?: number }) {
+  return (
+    <section className="panel" aria-hidden="true">
+      <header className="panel-head">
+        <Sk w={title} h={13} />
+      </header>
+      <SkeletonRows count={rows} />
+    </section>
+  );
+}
+
+/** 路由切换兜底：页头 + 区块（不知道具体页面时的通用形状） */
+export function PageSkeleton({ shape = "cards" }: { shape?: "cards" | "rows" }) {
+  return (
+    <div aria-hidden="true">
+      <div className="sk-head">
+        <Sk w={72} h={10} />
+        <Sk w={200} h={28} />
+        <Sk w={260} h={12} />
+      </div>
+      {shape === "rows" ? (
+        <section className="panel sk-cards">
+          <SkeletonRows count={7} />
+        </section>
+      ) : (
+        <SkeletonCards count={4} />
+      )}
+    </div>
+  );
+}
+
 /* ───────── Buttons ───────── */
 /**
  * 必须 forwardRef：AntD 的 Popconfirm / Popover / Dropdown / Tooltip 需要给

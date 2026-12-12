@@ -14,7 +14,6 @@ import {
   Fields,
   Field,
   Kpi,
-  Loading,
   Notice,
   Panel,
   Priority,
@@ -22,6 +21,8 @@ import {
   SegBar,
   segFilled,
   Button,
+  Sk,
+  SkeletonPanel,
 } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
 
@@ -42,6 +43,39 @@ function greeting(): string {
 }
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+/** 首屏数据到达前的占位：与真实布局同构（页头 + 4 个指标 + 双栏面板），避免空白与跳动 */
+function TodaySkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="sk-head">
+        <Sk w={110} h={10} />
+        <Sk w={320} h={30} />
+      </div>
+      <div className="kpi-grid">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div className="kpi" key={i}>
+            <Sk w={64} h={10} />
+            <Sk w={`${34 + i * 5}%`} h={30} className="sk-kpi-num" />
+            <Sk w={68} h={16} />
+          </div>
+        ))}
+      </div>
+      <div className="cols">
+        <div className="col">
+          <SkeletonPanel rows={1} />
+          <SkeletonPanel rows={3} />
+          <SkeletonPanel rows={2} />
+        </div>
+        <div className="col">
+          <SkeletonPanel rows={1} />
+          <SkeletonPanel rows={2} />
+          <SkeletonPanel rows={3} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function TodayPage() {
   const { message } = App.useApp();
@@ -99,7 +133,7 @@ export function TodayPage() {
   const taskList = useStagger<HTMLDivElement>();
   const habitList = useStagger<HTMLDivElement>();
 
-  if (isLoading || !data) return <Loading label="LOADING OVERVIEW" />;
+  if (isLoading || !data) return <TodaySkeleton />;
 
   const today = localDay();
   const now = new Date();

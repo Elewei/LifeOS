@@ -7,7 +7,7 @@ import dayjs from "dayjs";
 import { api } from "../lib/api";
 import { todayStr } from "../lib/format";
 import type { Project, Task } from "../lib/types";
-import { Button, Check, Chip, EmptyState, Loading, Panel, Priority, Row, Segmented } from "../components/ui";
+import { Button, Check, Chip, EmptyState, Panel, Priority, Row, Segmented, SkeletonRows } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
 import { PageHead } from "../components/layout/PageHead";
 
@@ -200,9 +200,9 @@ export function TasksPage() {
       </div>
 
       <Panel no="01" title="任务列表" count={`${rows.length} 条`} className="mt-3">
-        {tasks.isLoading ? (
-          <Loading label="LOADING TASKS" />
-        ) : rows.length === 0 ? (
+      {tasks.isLoading ? (
+        <SkeletonRows count={6} />
+      ) : rows.length === 0 ? (
           <EmptyState code="EMPTY">这里空空如也</EmptyState>
         ) : (
           <div ref={list.ref} className={list.className}>
