@@ -109,8 +109,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       title={null}
       closable={false}
     >
-      <div className="flex items-center gap-2 border-b border-black/5 px-4 py-3 dark:border-white/10">
-        <SearchOutlined style={{ color: "#10b981" }} />
+      <div
+        className="flex items-center gap-2 px-4 py-3"
+        style={{ borderBottom: "1px solid var(--line)" }}
+      >
+        <SearchOutlined style={{ color: "var(--yellow-ink)" }} />
         <Input
           variant="borderless"
           autoFocus
@@ -118,10 +121,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          className="!text-[14px]"
+          style={{ fontSize: 14, color: "var(--text)" }}
         />
         {result.isFetching && <Spin size="small" />}
-        <Typography.Text type="secondary" className="shrink-0 text-[11px]">
+        <Typography.Text className="shrink-0 text-[11px]" style={{ color: "var(--text-3)" }}>
           ESC
         </Typography.Text>
       </div>
@@ -129,7 +132,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       <div className="max-h-[420px] overflow-auto px-2 py-2">
         {!searching ? (
           <>
-            <div className="px-2 pb-1 text-[11px] text-neutral-400">快捷导航</div>
+            <div className="px-2 pb-1 text-[11px]" style={{ color: "var(--text-3)" }}>快捷导航</div>
             <div className="flex flex-wrap gap-1.5 px-2 pb-1">
               {QUICK_NAV.map((nav, i) => (
                 <button
@@ -137,11 +140,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   type="button"
                   onClick={() => go(nav.route)}
                   onMouseEnter={() => setCursor(i)}
-                  className={`rounded-lg px-2.5 py-1.5 text-[13px] transition ${
+                  className="px-2.5 py-1.5 text-[13px] transition"
+                  style={
                     cursor === i
-                      ? "bg-emerald-600/[0.12] text-emerald-700 dark:text-emerald-400"
-                      : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                  }`}
+                      ? { background: "var(--yellow-bg)", color: "var(--yellow-ink)", border: "1px solid var(--yellow-line)" }
+                      : { background: "transparent", color: "var(--text-2)", border: "1px solid transparent" }
+                  }
                 >
                   {nav.label}
                 </button>
@@ -157,7 +161,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         ) : (
           (result.data?.groups ?? []).map((g) => (
             <div key={g.type} className="mb-2">
-              <div className="px-2 pb-1 text-[11px] text-neutral-400">
+              <div className="px-2 pb-1 text-[11px]" style={{ color: "var(--text-3)" }}>
                 {g.label} · {g.items.length}
               </div>
               <ul>
@@ -170,17 +174,26 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                         type="button"
                         onClick={() => go(hit.route)}
                         onMouseEnter={() => setCursor(idx)}
-                        className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition ${
-                          active ? "bg-emerald-600/[0.1]" : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                        }`}
+                        className="flex w-full items-start gap-2.5 px-2 py-2 text-left transition"
+                        style={{
+                          background: active ? "var(--yellow-bg)" : "transparent",
+                          color: "var(--text)",
+                        }}
                       >
-                        <span className="mt-0.5 w-4 shrink-0 text-center text-[13px] text-neutral-400">
+                        <span
+                          className="mt-0.5 w-4 shrink-0 text-center text-[13px]"
+                          style={{ color: active ? "var(--yellow-ink)" : "var(--text-3)" }}
+                        >
                           {GROUP_ICON[hit.type] ?? "•"}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium">{hit.title}</span>
+                          <span className="block truncate text-[13px] font-medium" style={{ color: "var(--text)" }}>
+                            {hit.title}
+                          </span>
                           {hit.subtitle && (
-                            <span className="mt-0.5 block truncate text-[11px] text-neutral-500">{hit.subtitle}</span>
+                            <span className="mt-0.5 block truncate text-[11px]" style={{ color: "var(--text-3)" }}>
+                              {hit.subtitle}
+                            </span>
                           )}
                         </span>
                         <Tag className="!m-0 shrink-0 text-[11px]">{hit.label}</Tag>

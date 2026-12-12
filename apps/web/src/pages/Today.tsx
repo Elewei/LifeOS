@@ -275,7 +275,7 @@ export function TodayPage() {
                           {g.unit ?? ""}
                         </em>
                       </span>
-                      <span className="mono" style={{ color: "var(--yellow)", flexShrink: 0 }}>
+                      <span className="mono" style={{ color: "var(--yellow-ink)", flexShrink: 0 }}>
                         {g.percent}%
                       </span>
                     </div>

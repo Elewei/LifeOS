@@ -52,6 +52,7 @@ const ROUTES = [
 
 /** 需要检查对比度的文字选择器 */
 const TEXT_SELECTORS = [
+  ".ant-app",
   ".page-title",
   ".panel-title",
   ".kpi-value",
@@ -70,6 +71,7 @@ const TEXT_SELECTORS = [
   ".cat-name",
   ".cat-amt",
   ".statusbar",
+  ".btn--primary",
 ];
 
 /** 每个主题期望的 token 文字色（与 styles/tokens.css 保持一致） */
@@ -106,7 +108,14 @@ function relLuminance({ r, g, b }) {
 }
 
 function contrast(fg, bg) {
-  const l1 = relLuminance(fg);
+  // 半透明前景色先与背景合成，避免虚高对比度
+  const a = fg.a ?? 1;
+  const effFg = {
+    r: fg.r * a + bg.r * (1 - a),
+    g: fg.g * a + bg.g * (1 - a),
+    b: fg.b * a + bg.b * (1 - a),
+  };
+  const l1 = relLuminance(effFg);
   const l2 = relLuminance(bg);
   const [hi, lo] = l1 > l2 ? [l1, l2] : [l2, l1];
   return (hi + 0.05) / (lo + 0.05);
@@ -190,7 +199,7 @@ for (const theme of ["dark", "light"]) {
       }
 
       // 残留检测：正文类文字不应停留在另一主题的色值上
-      const isBodyText = [".page-title", ".panel-title", ".kpi-value", ".card-title", ".row-title", ".field-v"].includes(
+      const isBodyText = [".ant-app", ".page-title", ".panel-title", ".kpi-value", ".card-title", ".row-title", ".field-v"].includes(
         s.sel,
       );
       if (isBodyText && s.color !== EXPECTED_TEXT[theme]) {
@@ -222,6 +231,7 @@ for (const t of ["light", "dark", "light"]) {
   await page.waitForTimeout(700);
   seq.push(await page.evaluate(() => ({
     attr: document.documentElement.getAttribute("data-theme"),
+    app: getComputedStyle(document.querySelector(".ant-app")).color,
     title: getComputedStyle(document.querySelector(".page-title")).color,
     kpi: getComputedStyle(document.querySelector(".kpi-value")).color,
     bodyBg: getComputedStyle(document.body).backgroundColor,
@@ -237,6 +247,7 @@ const expectSeq = [
 seq.forEach((s, i) => {
   const e = expectSeq[i];
   if (s.attr !== e.attr) fail(`第 ${i + 1} 次切换后 data-theme 应为 ${e.attr}，实际 ${s.attr}`);
+  if (s.app !== e.text) fail(`第 ${i + 1} 次切换后 .ant-app 根文字色应为 ${e.text}，实际 ${s.app}`);
   if (s.title !== e.text) fail(`第 ${i + 1} 次切换后标题色应为 ${e.text}，实际 ${s.title}`);
   if (s.kpi !== e.text) fail(`第 ${i + 1} 次切换后 KPI 数值色应为 ${e.text}，实际 ${s.kpi}`);
 });

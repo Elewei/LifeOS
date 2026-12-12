@@ -252,7 +252,7 @@ export function CalendarPage() {
                     padding: 6,
                     borderRight: "1px solid var(--line)",
                     borderBottom: "1px solid var(--line)",
-                    background: isDrop ? "var(--yellow-bg)" : isToday ? "rgba(255,230,0,0.045)" : !inMonth ? "rgba(0,0,0,0.18)" : "transparent",
+                    background: isDrop ? "var(--yellow-bg)" : isToday ? "var(--yellow-bg)" : !inMonth ? "var(--bg-2)" : "transparent",
                     transition: "background var(--t-fast) var(--ease)",
                   }}
                 >
@@ -267,7 +267,7 @@ export function CalendarPage() {
                         justifyContent: "center",
                         fontSize: "var(--fs-xs)",
                         fontWeight: isToday ? 600 : 400,
-                        color: isToday ? "var(--bg)" : inMonth ? "var(--text-2)" : "var(--text-4)",
+                        color: isToday ? "var(--on-accent)" : inMonth ? "var(--text-2)" : "var(--text-4)",
                         background: isToday ? "var(--yellow)" : "transparent",
                         padding: "0 4px",
                       }}

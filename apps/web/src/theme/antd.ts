@@ -51,10 +51,10 @@ const DARK: Palette = {
   border: "rgba(255,255,255,0.17)",
   borderSecondary: "rgba(255,255,255,0.09)",
   text: "#f0f2f3",
-  textSecondary: "rgba(240,242,243,0.68)",
-  textTertiary: "rgba(240,242,243,0.44)",
-  textQuaternary: "rgba(240,242,243,0.24)",
-  textDescription: "rgba(240,242,243,0.44)",
+  textSecondary: "rgba(240,242,243,0.8)",
+  textTertiary: "rgba(240,242,243,0.64)",
+  textQuaternary: "rgba(240,242,243,0.48)",
+  textDescription: "rgba(240,242,243,0.64)",
   controlOutline: "rgba(255,230,0,0.2)",
 };
 
@@ -67,7 +67,7 @@ const LIGHT: Palette = {
   primaryHover: "#b88a00",
   info: "#0a6fc2",
   success: "#0d7a45",
-  warning: "#c75a00",
+  warning: "#a84700",
   error: "#c41f1f",
   bgLayout: "#eeede9",
   bgContainer: "#fbfaf7",
@@ -76,10 +76,10 @@ const LIGHT: Palette = {
   border: "rgba(22,24,26,0.17)",
   borderSecondary: "rgba(22,24,26,0.09)",
   text: "#16181a",
-  textSecondary: "rgba(22,24,26,0.7)",
-  textTertiary: "rgba(22,24,26,0.48)",
-  textQuaternary: "rgba(22,24,26,0.28)",
-  textDescription: "rgba(22,24,26,0.48)",
+  textSecondary: "rgba(22,24,26,0.8)",
+  textTertiary: "rgba(22,24,26,0.66)",
+  textQuaternary: "rgba(22,24,26,0.54)",
+  textDescription: "rgba(22,24,26,0.66)",
   controlOutline: "rgba(217,164,0,0.25)",
 };
 
@@ -118,10 +118,16 @@ export function getAntdTheme(mode: "dark" | "light" = "dark"): ThemeConfig {
       colorSplit: p.borderSecondary,
 
       colorText: p.text,
+      colorTextBase: p.text,
+      colorTextHeading: p.text,
+      colorTextLabel: p.textSecondary,
       colorTextSecondary: p.textSecondary,
       colorTextTertiary: p.textTertiary,
       colorTextQuaternary: p.textQuaternary,
       colorTextDescription: p.textDescription,
+      colorTextPlaceholder: p.textQuaternary,
+      colorIcon: p.textTertiary,
+      colorIconHover: p.text,
 
       // 不用柔和阴影
       boxShadow: "none",
@@ -201,7 +207,13 @@ export function getAntdTheme(mode: "dark" | "light" = "dark"): ThemeConfig {
       Dropdown: { colorBgElevated: p.bgContainer, borderRadiusLG: 0 },
       Message: { contentBg: p.bgElevated },
       Progress: { defaultColor: p.primary, remainingColor: p.border },
-      Switch: { colorPrimary: p.primary, colorPrimaryHover: p.primaryHover },
+      Switch: {
+        colorPrimary: dark ? "#ffe600" : "#16181a",
+        colorPrimaryHover: dark ? "#fff04d" : "#2a2f34",
+        colorTextQuaternary: dark ? "#4a5058" : "#6c7075",
+        colorTextTertiary: dark ? "#5b626b" : "#55595e",
+        handleBg: dark ? "#16181a" : "#fbfaf7",
+      },
       Checkbox: { colorPrimary: p.primary, borderRadiusSM: 0 },
       Radio: { colorPrimary: p.primary },
       Table: {

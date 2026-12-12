@@ -98,7 +98,7 @@ export function LineChart({
             strokeWidth="1.2"
             strokeDasharray="5 4"
           />
-          <text x={W - PAD_X - 2} y={targetY - 5} textAnchor="end" fontSize="10" fill="var(--yellow)" fontFamily="var(--f-mono)">
+          <text x={W - PAD_X - 2} y={targetY - 5} textAnchor="end" fontSize="10" fill="var(--yellow-ink)" fontFamily="var(--f-mono)">
             目标 {formatValue(target as number)}
           </text>
         </g>

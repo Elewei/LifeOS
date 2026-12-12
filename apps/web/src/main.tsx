@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { App as AntdApp } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "./hooks/useTheme";
 import { App } from "./App";
 
 // 样式加载顺序：tailwind → token → base → layout → components → motion
@@ -22,10 +22,10 @@ const queryClient = new QueryClient({
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      {/* ConfigProvider 在 App 内部，因为它需要跟随主题切换 */}
-      <AntdApp>
+      {/* ThemeProvider 位于最外层，统一驱动 <html data-theme>、ConfigProvider 与 AntdApp */}
+      <ThemeProvider>
         <App />
-      </AntdApp>
+      </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 );

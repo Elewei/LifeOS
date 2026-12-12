@@ -279,7 +279,7 @@ export function ContactsPage() {
                     variant="icon"
                     ariaLabel="置顶"
                     onClick={() => pin.mutate(c)}
-                    icon={c.pinned ? <PushpinFilled style={{ color: "var(--yellow)" }} /> : <PushpinOutlined />}
+                    icon={c.pinned ? <PushpinFilled style={{ color: "var(--yellow-ink)" }} /> : <PushpinOutlined />}
                   />
                   <Button variant="icon" ariaLabel="编辑" onClick={() => openEditor(c)} icon={<EditOutlined />} />
                   <Popconfirm

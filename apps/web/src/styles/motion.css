@@ -78,7 +78,7 @@
 }
 @keyframes fx-flash {
   0% {
-    color: var(--yellow);
+    color: var(--yellow-ink);
     transform: translateY(-2px);
   }
   100% {

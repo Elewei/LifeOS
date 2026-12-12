@@ -195,7 +195,7 @@ export function GoalsPage() {
                         / {g.targetValue} {g.unit ?? ""}
                       </span>
                     </span>
-                    <span className="mono" style={{ color: percent >= 100 ? "var(--green)" : "var(--yellow)" }}>
+                    <span className="mono" style={{ color: percent >= 100 ? "var(--green)" : "var(--yellow-ink)" }}>
                       {percent}%
                     </span>
                   </div>

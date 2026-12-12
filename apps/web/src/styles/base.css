@@ -28,22 +28,25 @@ body {
 }
 
 /*
- * AntD 的 reset 会给 h1–h6 等标签注入默认色（深色算法下为 rgba(0,0,0,.88)），
- * 与我们的 token 系统冲突。这里统一声明，让标题类元素继承 token 文字色。
- * 组件类若需要不同颜色，在 components.css 里显式覆盖。
+ * 字体级别主题绑定：
+ * 1. AntD reset / 浏览器默认样式可能给 h1–h6、.ant-app、button、input 等注入浅色黑字；
+ * 2. 这里在根节点与元素级强制绑定到 var(--text) / inherit，保证深浅切换时绝不残留黑字或白字。
  */
 h1,
 h2,
 h3,
 h4,
 h5,
-h6 {
+h6,
+p,
+label {
   color: inherit;
 }
 
-/* AntD 的 App 包裹层必须占满高度，否则内部 h-full 布局塌陷 */
+/* AntD 的 App 包裹层必须占满高度并绑定当前主题正文色，防止黑字泄漏到深色模式 */
 .ant-app {
   height: 100%;
+  color: var(--text);
 }
 
 /* 数字等宽，金额与计数列更好读 */

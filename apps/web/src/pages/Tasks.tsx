@@ -145,7 +145,7 @@ export function TasksPage() {
       {/* 快速收集 */}
       <div className="panel" style={{ marginTop: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px" }}>
-          <span className="mono" style={{ color: "var(--yellow)" }}>
+          <span className="mono" style={{ color: "var(--yellow-ink)" }}>
             &gt;_
           </span>
           <input

@@ -71,7 +71,7 @@ function DayBars({
               pointerEvents: "none",
             }}
           >
-            <span className="mono" style={{ position: "absolute", top: -15, right: 0, fontSize: "var(--fs-micro)", color: "var(--yellow)" }}>
+            <span className="mono" style={{ position: "absolute", top: -15, right: 0, fontSize: "var(--fs-micro)", color: "var(--yellow-ink)" }}>
               {goalLabel ?? `目标 ${goal}${unit ?? ""}`}
             </span>
           </div>
@@ -315,7 +315,7 @@ export function HealthPage() {
                       cursor: "pointer",
                       background: draft.exerciseKind === k ? "var(--yellow-bg)" : "transparent",
                       borderColor: draft.exerciseKind === k ? "var(--yellow-line)" : "var(--line-2)",
-                      color: draft.exerciseKind === k ? "var(--yellow)" : "var(--text-2)",
+                      color: draft.exerciseKind === k ? "var(--yellow-ink)" : "var(--text-2)",
                     }}
                   >
                     {k}

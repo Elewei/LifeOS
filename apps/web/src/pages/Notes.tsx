@@ -156,7 +156,7 @@ export function NotesPage() {
                 cursor: "pointer",
                 background: tag === t ? "var(--yellow-bg)" : "transparent",
                 borderColor: tag === t ? "var(--yellow-line)" : "var(--line-2)",
-                color: tag === t ? "var(--yellow)" : "var(--text-2)",
+                color: tag === t ? "var(--yellow-ink)" : "var(--text-2)",
               }}
             >
               #{t}
@@ -200,7 +200,7 @@ export function NotesPage() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {n.pinned && <PushpinFilled style={{ fontSize: 10, color: "var(--yellow)" }} />}
+                    {n.pinned && <PushpinFilled style={{ fontSize: 10, color: "var(--yellow-ink)" }} />}
                     <span className="row-title" style={{ fontWeight: 500 }}>
                       {n.title}
                     </span>
@@ -228,7 +228,7 @@ export function NotesPage() {
                   variant="icon"
                   ariaLabel={active.pinned ? "取消置顶" : "置顶"}
                   onClick={() => pin.mutate(active)}
-                  icon={active.pinned ? <PushpinFilled style={{ color: "var(--yellow)" }} /> : <PushpinOutlined />}
+                  icon={active.pinned ? <PushpinFilled style={{ color: "var(--yellow-ink)" }} /> : <PushpinOutlined />}
                 />
                 <Button
                   variant="ghost"
