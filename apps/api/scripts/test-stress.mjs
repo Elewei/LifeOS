@@ -1,4 +1,9 @@
-const BASE = "http://localhost:8100/api";
+// 测试会写数据、改设置：默认指向一次性实例（scripts/with-test-instance.mjs 会自动起一个）
+const BASE = process.argv[2] ?? "http://localhost:8199/api";
+if (!process.env.LIFEOS_TEST_ALLOW_REAL && /:8100\b/.test(BASE)) {
+  console.error("拒绝在 8100（日常开发实例，真实数据）上跑测试 —— 本脚本会写入数据。\n改用一次性实例：node scripts/with-test-instance.mjs <本脚本>\n确实要跑在真实库上：LIFEOS_TEST_ALLOW_REAL=1");
+  process.exit(2);
+}
 const api = async (p, init) => {
   const r = await fetch(BASE + p, { ...init, headers: { "Content-Type": "application/json" } });
   if (!r.ok) throw new Error(`${p} HTTP ${r.status}`);

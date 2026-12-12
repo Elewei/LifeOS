@@ -1,4 +1,9 @@
-const BASE = "http://localhost:8100/api";
+// 测试会写数据、改设置：默认指向一次性实例（scripts/with-test-instance.mjs 会自动起一个）
+const BASE = process.argv[2] ?? "http://localhost:8199/api";
+if (!process.env.LIFEOS_TEST_ALLOW_REAL && /:8100\b/.test(BASE)) {
+  console.error("拒绝在 8100（日常开发实例，真实数据）上跑测试 —— 本脚本会写入数据。\n改用一次性实例：node scripts/with-test-instance.mjs <本脚本>\n确实要跑在真实库上：LIFEOS_TEST_ALLOW_REAL=1");
+  process.exit(2);
+}
 let pass = 0, fail = 0;
 const ok = (m) => { pass++; console.log(`  ✓ ${m}`); };
 const ng = (m) => { fail++; console.log(`  ✗ ${m}`); };
@@ -8,6 +13,14 @@ const api = async (p, init) => {
   return r.json();
 };
 const TS = Date.now();
+// 与"今天"相关的断言按运行当天算，写死日期过一阵就会假失败
+const pad = (n) => String(n).padStart(2, "0");
+const now = new Date();
+const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const MONTH = TODAY.slice(0, 7);
+// 生日落在 5 天后（14 天提醒窗口内）；用 2000 年保证 2 月 29 日也是合法日期
+const bd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 5);
+const BIRTHDAY = `2000-${pad(bd.getMonth() + 1)}-${pad(bd.getDate())}`;
 
 console.log("\n[任务] CRUD + 完成切换 + 项目关联");
 const proj = await api("/projects", { method: "POST", body: JSON.stringify({ name: `ft-proj-${TS}` }) });
@@ -21,7 +34,7 @@ const tg2 = await api(`/tasks/${t.id}/toggle`, { method: "POST" });
 !tg2.doneAt ? ok("撤回完成") : ng("撤回失败");
 const pj = await api("/projects");
 const p = pj.find(x => x.id === proj.id);
-p.openTaskCount === 1 ? ok("项目统计未完成任务数正确") : ng(`项目统计错误: ${p.openTaskCount}`);
+p.taskOpen === 1 && p.taskTotal === 1 ? ok("项目统计未完成任务数正确") : ng(`项目统计错误: ${p.taskDone}/${p.taskTotal}`);
 
 console.log("\n[习惯] 创建 + 打卡 + 取消 + 连击");
 const h = await api("/habits", { method: "POST", body: JSON.stringify({ name: `ft-habit-${TS}`, cadence: "daily" }) });
@@ -34,11 +47,11 @@ const c2 = await api(`/habits/${h.id}/checks`, { method: "POST", body: "{}" });
 !c2.checked ? ok("取消打卡") : ng("取消失败");
 
 console.log("\n[记账] 收入/支出 + 汇总 + 编辑");
-const e1 = await api("/ledger", { method: "POST", body: JSON.stringify({ kind: "expense", amount: 100.5, category: "餐饮", day: "2026-12-06", projectId: proj.id }) });
+const e1 = await api("/ledger", { method: "POST", body: JSON.stringify({ kind: "expense", amount: 100.5, category: "餐饮", day: TODAY, projectId: proj.id }) });
 e1.cents === 10050 ? ok("金额元→分转换正确 (100.5 → 10050)") : ng(`金额转换错误: ${e1.cents}`);
 const e2 = await api(`/ledger/${e1.id}`, { method: "PATCH", body: JSON.stringify({ amount: 200.25 }) });
 e2.cents === 20025 ? ok("编辑金额正确 (200.25 → 20025)") : ng(`编辑错误: ${e2.cents}`);
-const sum = await api("/ledger/summary?month=2026-12");
+const sum = await api(`/ledger/summary?month=${MONTH}`);
 sum.byCategory.length > 0 ? ok(`分类汇总 ${sum.byCategory.length} 类`) : ng("分类汇总为空");
 sum.trend.length === 6 ? ok("近 6 月趋势") : ng("趋势数据不足");
 
@@ -51,13 +64,13 @@ const found = await api(`/notes?q=ft-note-${TS}`);
 found.length >= 1 ? ok("全文检索命中") : ng("检索未命中");
 
 console.log("\n[联系人] 创建 + 互动 + 生日/联系提醒");
-const c = await api("/contacts", { method: "POST", body: JSON.stringify({ name: `ft-c-${TS}`, relation: "朋友", birthday: "1990-12-08", contactFreqDays: 30 }) });
+const c = await api("/contacts", { method: "POST", body: JSON.stringify({ name: `ft-c-${TS}`, relation: "朋友", birthday: BIRTHDAY, contactFreqDays: 30 }) });
 const it = await api(`/contacts/${c.id}/interactions`, { method: "POST", body: JSON.stringify({ kind: "见面", summary: "测试互动" }) });
 it.id ? ok("记录互动") : ng("互动记录失败");
 const det = await api(`/contacts/${c.id}`);
 det.interactions.length === 1 && det.contact.lastContactDay ? ok("互动后最近联系日更新") : ng("最近联系日未更新");
 const rem = await api("/contacts/reminders");
-rem.birthdays.some(x => x.id === c.id) ? ok("生日提醒命中（12-08 在 14 天内）") : ng("生日提醒未命中");
+rem.birthdays.some(x => x.id === c.id) ? ok(`生日提醒命中（${BIRTHDAY.slice(5)} 在 14 天内）`) : ng("生日提醒未命中");
 
 console.log("\n[目标] 创建 + 推进 + 达成自动标记");
 const g = await api("/goals", { method: "POST", body: JSON.stringify({ title: `ft-goal-${TS}`, targetValue: 3, unit: "次" }) });
@@ -80,7 +93,7 @@ mm.advice.signal === "buy" ? ok("低于目标价触发买入建议") : ng(`信�
 mm.currentValue === 90 ? ok("当前值正确") : ng("当前值错误");
 
 console.log("\n[健康] upsert + 自动换算");
-const hl = await api("/health/2026-12-06", { method: "PUT", body: JSON.stringify({ weightKg: 72.4, exerciseMinutes: 45, sleepMinutes: 450 }) });
+const hl = await api(`/health/${TODAY}`, { method: "PUT", body: JSON.stringify({ weightKg: 72.4, exerciseMinutes: 45, sleepMinutes: 450 }) });
 hl.weightKg === 72.4 && hl.weightGrams === 72400 ? ok("体重 kg→克 换算正确") : ng("换算错误");
 const ov = await api("/overview/today");
 ov.health.today?.exerciseMinutes === 45 ? ok("首页聚合健康数据") : ng("首页未聚合健康");
@@ -119,7 +132,7 @@ console.log("\n[清理]");
 for (const [p, id] of [["/tasks", t.id], ["/habits", h.id], ["/ledger", e1.id], ["/notes", n.id], ["/contacts", c.id], ["/goals", g.id], ["/renewals", rn.id], ["/monitors", m.id], ["/projects", proj.id]]) {
   try { await api(`${p}/${id}`, { method: "DELETE" }); } catch {}
 }
-await api("/health/2026-12-06", { method: "DELETE" }).catch(() => {});
+await api(`/health/${TODAY}`, { method: "DELETE" }).catch(() => {});
 ok("测试数据已清理");
 
 console.log("\n" + "─".repeat(50));
