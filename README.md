@@ -85,3 +85,7 @@ pnpm bundle:report  # 首屏必须下载多少 JS
 pnpm --filter @lifeos/api test             # 功能测试
 pnpm --filter @lifeos/api test:all         # 功能 + 备份往返 + 性能 + 可靠性 + 压测
 ```
+
+## 迭代计划
+
+每轮的目标、范围、验收标准与进度见 [`docs/迭代目标.md`](docs/迭代目标.md)。
