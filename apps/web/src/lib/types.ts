@@ -92,6 +92,7 @@ export interface LedgerEntry {
   category: string;
   memo?: string | null;
   spentOn: string;
+  externalId?: string | null;
   projectId?: number | null;
   project?: ProjectRef | null;
   createdAt: string;
@@ -231,6 +232,14 @@ export interface MonitorPoint {
   takenAt: string;
 }
 
+export interface BuiltinSource {
+  key: string;
+  name: string;
+  unit: string;
+  emoji: string;
+  credit: string;
+}
+
 export interface MonitorItem {
   id: number;
   name: string;
@@ -238,7 +247,7 @@ export interface MonitorItem {
   unit?: string | null;
   rule: "below" | "above";
   targetValue?: number | null;
-  source: "manual" | "url";
+  source: "manual" | "url" | "builtin";
   fetchUrl?: string | null;
   fetchPath?: string | null;
   fetchHeaders?: string | null;

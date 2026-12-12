@@ -4,7 +4,7 @@ import { App } from "antd";
 import { useNavigate } from "react-router-dom";
 import { localDay } from "@lifeos/shared";
 import { api } from "../lib/api";
-import { money, yuan } from "../lib/format";
+import { yuan } from "../lib/format";
 import type { Goal, OverviewToday } from "../lib/types";
 import {
   Bar,
@@ -13,7 +13,6 @@ import {
   EmptyState,
   Fields,
   Field,
-  Kpi,
   Notice,
   Panel,
   Priority,
@@ -137,11 +136,24 @@ export function TodayPage() {
 
   const today = localDay();
   const now = new Date();
-  const openCount = data.tasks.topOpen.length;
+  const remaining = data.tasks.openCount;
   const habitDone = data.habits.items.filter((h) => h.checkedToday).length;
+  const exerciseLeft = Math.max(0, data.health.weekExerciseGoal - data.health.weekExerciseMinutes);
   const exercisePct = data.health.weekExerciseGoal
     ? Math.min(100, Math.round((data.health.weekExerciseMinutes / data.health.weekExerciseGoal) * 100))
     : 0;
+  const verdict = [
+    remaining > 0
+      ? `今天还剩 ${remaining} 件事，已经完成 ${data.tasks.doneToday} 件`
+      : `今天的事都做完了，已经完成 ${data.tasks.doneToday} 件`,
+    data.health.weekExerciseGoal > 0
+      ? exerciseLeft > 0
+        ? `这周运动还差 ${exerciseLeft} 分钟`
+        : "这周运动已经达标"
+      : null,
+  ]
+    .filter(Boolean)
+    .join("。") + "。";
 
   // 需要你行动：生日 + 逾期联系 + 待沉淀笔记
   const actions: { id: string; title: string; sub: string; right: string; onClick: () => void }[] = [];
@@ -174,7 +186,6 @@ export function TodayPage() {
   }
 
   const doy = dayDiff(`${now.getFullYear()}-01-01`, today) + 1;
-  // 最近一条到期提醒（通知菱形只给真正不可逆的事）
   const urgentRenewal = data.lifeos.renewalsExpiring[0];
 
   return (
@@ -187,78 +198,17 @@ export function TodayPage() {
           <div className="page-eyebrow">
             {WEEKDAYS[now.getDay()]} · {now.getHours() < 11 ? "上午" : now.getHours() < 18 ? "下午" : "晚间"}
           </div>
-          <h1 className="page-title">
-            {greeting()}，Elpcoin<em>{openCount > 0 ? `今天还剩 ${openCount} 件事` : "今天的事都做完了"}</em>
-          </h1>
-        </div>
-        <div className="page-actions">
-          <div className="fields" style={{ border: "1px solid var(--line-2)", background: "var(--surface)" }}>
-            <div style={{ padding: "8px 15px" }}>
-              <div className="field-k">OPEN</div>
-              <div className="field-v" style={{ fontSize: 15, marginTop: 3 }}>
-                {String(data.tasks.openCount).padStart(2, "0")}
-              </div>
-            </div>
-            <div style={{ padding: "8px 15px" }}>
-              <div className="field-k">DONE</div>
-              <div className="field-v" style={{ fontSize: 15, marginTop: 3 }}>
-                {String(data.tasks.doneToday).padStart(2, "0")}
-              </div>
-            </div>
-            <div style={{ padding: "8px 15px" }}>
-              <div className="field-k">OVERDUE</div>
-              <div
-                className="field-v"
-                style={{ fontSize: 15, marginTop: 3, color: data.tasks.overdueCount ? "var(--orange)" : undefined }}
-              >
-                {String(data.tasks.overdueCount).padStart(2, "0")}
-              </div>
-            </div>
-          </div>
+          <h1 className="page-title">{greeting()}</h1>
+          <p className="page-verdict">{verdict}</p>
         </div>
       </div>
-
-      <section className="kpi-grid">
-        <Kpi
-          no="01"
-          label="待办"
-          value={data.tasks.openCount}
-          unit="项"
-          delay={0}
-          foot={data.tasks.overdueCount > 0 ? <Chip tone="orange">逾期 {data.tasks.overdueCount}</Chip> : <Chip tone="green">ON TRACK</Chip>}
-        />
-        <Kpi
-          no="02"
-          label="今日习惯"
-          value={habitDone}
-          unit={`/ ${data.habits.total}`}
-          delay={55}
-          foot={<Chip tone="lime">{data.habits.total ? `${Math.round((habitDone / data.habits.total) * 100)}%` : "—"}</Chip>}
-        />
-        <Kpi
-          no="03"
-          label="本月支出"
-          value={money(Math.round(data.ledger.monthExpenseYuan * 100), { compact: true }).replace("¥", "")}
-          unit="元"
-          delay={110}
-          foot={<Chip tone="lime">结余 {yuan(data.ledger.monthIncomeYuan - data.ledger.monthExpenseYuan)}</Chip>}
-        />
-        <Kpi
-          no="04"
-          label="本周运动"
-          value={data.health.weekExerciseMinutes}
-          unit={`/ ${data.health.weekExerciseGoal} 分`}
-          delay={165}
-          foot={<Chip tone={exercisePct >= 100 ? "green" : "yellow"}>{exercisePct}%</Chip>}
-        />
-      </section>
 
       <div className="cols">
         <div className="col">
           <Panel
             no="01"
             title="今日待办"
-            count={`${openCount} 项未完成`}
+            count={`${remaining} 项未完成`}
             more="全部"
             onMore={() => navigate("/tasks")}
           >

@@ -116,8 +116,11 @@ export function SideNav({
     <>
       <div className="side-brand">
         <div className="row">
-          <Logo size={28} />
-          <div className="side-name">LIFE·OS</div>
+          <Logo size={32} />
+          <div className="side-name">
+            <span>LIFE</span>
+            <span>OS</span>
+          </div>
         </div>
         <div className="side-sub">PERSONAL TERMINAL</div>
       </div>

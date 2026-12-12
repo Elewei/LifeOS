@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Select } from "antd";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Project, Task } from "../lib/types";
 import { Button, EmptyState, Panel, Segmented, SkeletonRows } from "../components/ui";
@@ -51,9 +51,18 @@ export function TasksPage() {
 
   /** 筛选项目时，快速收集默认归到同一个项目（也可以单独改） */
   const filterProjectId = projectFilter && projectFilter !== "none" ? Number(projectFilter) : null;
+  const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     setQuickProject(filterProjectId);
   }, [filterProjectId]);
+  useEffect(() => {
+    const draft = searchParams.get("draft");
+    if (!draft) return;
+    setModal({ open: true, editing: null, defaults: { title: draft, projectId: filterProjectId } });
+    const next = new URLSearchParams(searchParams);
+    next.delete("draft");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, filterProjectId]);
 
   const createTask = useMutation({
     mutationFn: (body: { title: string; projectId?: number | null }) => api.post<Task>("/tasks", body),

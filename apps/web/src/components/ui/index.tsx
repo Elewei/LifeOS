@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useReveal } from "../motion/Reveal";
 
 /* ═══════════════════════════════════════════════════════════
@@ -382,7 +382,7 @@ export const Button = forwardRef<
   HTMLButtonElement,
   {
     children?: ReactNode;
-    onClick?: () => void;
+    onClick?: ButtonHTMLAttributes<HTMLButtonElement>["onClick"];
     variant?: "primary" | "ghost" | "danger" | "icon";
     icon?: ReactNode;
     disabled?: boolean;
@@ -392,13 +392,14 @@ export const Button = forwardRef<
     title?: string;
     /** 紧凑尺寸：列表行内的内联操作 */
     size?: "sm";
-  }
+  } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type" | "disabled" | "className" | "title">
 >(function Button(
-  { children, onClick, variant = "ghost", icon, disabled, type = "button", className = "", ariaLabel, title, size },
+  { children, onClick, variant = "ghost", icon, disabled, type = "button", className = "", ariaLabel, title, size, ...rest },
   ref,
 ) {
   return (
     <button
+      {...rest}
       ref={ref}
       type={type}
       onClick={onClick}

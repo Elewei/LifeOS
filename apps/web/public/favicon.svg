@@ -5,9 +5,9 @@
     四个模块直接用 path 绘制，不依赖 mask，确保在各浏览器 favicon 尺寸下可靠渲染。
   -->
   <g fill="#FFE600">
-    <path d="M0 0H13V17H0Z"/>
-    <path d="M16 0H23L32 9V17H16Z"/>
-    <path d="M0 20H13V32H9L0 23Z"/>
-    <path d="M16 20H32V32H16Z"/>
+    <path d="M0 0H15V15H0Z"/>
+    <path d="M17 0H25L32 7V15H17Z"/>
+    <path d="M0 17H15V25L8 32H0Z"/>
+    <path d="M17 17H32V32H17Z"/>
   </g>
 </svg>

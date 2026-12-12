@@ -46,7 +46,7 @@ export function TopBar({
         <MenuOutlined style={{ fontSize: 13 }} />
       </button>
       <div className="topbar-crumb">
-        LIFE·OS <span style={{ margin: "0 8px", color: "var(--text-4)" }}>/</span> <b>{title}</b>
+        <span className="topbar-brand">LIFE·OS</span> <span style={{ margin: "0 8px", color: "var(--text-4)" }}>/</span> <b>{title}</b>
       </div>
       <div className="topbar-meta">
         <span className="hide-xs">

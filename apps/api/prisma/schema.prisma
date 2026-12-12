@@ -112,6 +112,8 @@ model LedgerEntry {
   projectId Int?
   project   Project? @relation(fields: [projectId], references: [id])
   spentOn   String // YYYY-MM-DD
+  /// 钱迹账单 ID。同一单号再导入时更新这一笔，不重复写入。手记的账为空。
+  externalId String? @unique
   createdAt DateTime @default(now())
 
   @@index([spentOn])

@@ -46,12 +46,16 @@
   transform: rotate(90deg);
 }
 .side-name {
-  font-family: var(--f-display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  line-height: 1;
+  font-family: "Oswald", var(--f-display), sans-serif;
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.86;
+  text-transform: uppercase;
   color: var(--text);
+}
+.side-name span {
+  display: block;
 }
 .side-sub {
   font-family: var(--f-mono);
@@ -350,6 +354,12 @@
   color: var(--text);
   font-weight: 600;
 }
+.topbar-brand {
+  font-family: "Oswald", var(--f-display), sans-serif;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  color: var(--text-2);
+}
 .topbar-meta {
   margin-left: auto;
   display: flex;
@@ -432,7 +442,7 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 22px 22px 26px;
+  padding: 32px 36px 48px;
   scroll-behavior: smooth;
 }
 
@@ -469,7 +479,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding-bottom: 18px;
+  padding-bottom: 28px;
   border-bottom: 1px solid var(--line);
   position: relative;
 }
@@ -492,11 +502,11 @@
 }
 .page-title {
   color: var(--text);
-  font-family: var(--f-display);
-  font-size: var(--fs-title);
-  font-weight: 600;
-  letter-spacing: var(--ls-title);
-  line-height: 1.15;
+  font-family: "Oswald", var(--f-display), var(--f-sans);
+  font-size: 36px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
   margin: 0;
 }
 .page-title em {
@@ -506,6 +516,14 @@
   font-weight: 400;
   color: var(--text-3);
   margin-left: 12px;
+  letter-spacing: 0;
+}
+.page-verdict {
+  margin: 8px 0 0;
+  max-width: 46em;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.5;
   letter-spacing: 0;
 }
 .page-actions {
@@ -528,14 +546,14 @@
 .cols {
   display: grid;
   grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
-  gap: 12px;
-  margin-top: 14px;
+  gap: 20px;
+  margin-top: 28px;
   align-items: start;
 }
 .col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
   min-width: 0;
 }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Input, Popconfirm } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, PushpinFilled, PushpinOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Note } from "../lib/types";
 import { Button, Chip, EmptyState, Loading, Panel } from "../components/ui";
@@ -104,11 +105,22 @@ export function NotesPage() {
     },
   });
 
-  const startNew = () => {
+  const startNew = (title = "") => {
     setActiveId(null);
     setCreating(true);
-    setDraft({ title: "", tags: "", body: "" });
+    setView("inbox");
+    setDraft({ title, tags: "", body: "" });
   };
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const draft = searchParams.get("draft");
+    if (!draft) return;
+    startNew(draft);
+    const next = new URLSearchParams(searchParams);
+    next.delete("draft");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const dirty =
     active != null &&
@@ -122,7 +134,7 @@ export function NotesPage() {
         eyebrow="KNOWLEDGE"
         title="知识库"
         desc="随手记进收件箱，理清了再沉淀归档"
-        actions={<Button variant="primary" onClick={startNew}>新建笔记</Button>}
+        actions={<Button variant="primary" onClick={() => startNew()}>新建笔记</Button>}
       />
 
       <div className="filter-bar">

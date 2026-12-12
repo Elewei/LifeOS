@@ -19,8 +19,8 @@ export class MonitorsScheduler {
       const due = await this.monitors.dueItems();
       for (const { id } of due) {
         try {
-          const value = await this.monitors.fetchOnce(id);
-          this.logger.log(`monitor #${id} fetched: ${value}`);
+          const { value, reused } = await this.monitors.fetchOnce(id);
+          this.logger.log(`monitor #${id} fetched: ${value}${reused ? " (today already recorded)" : ""}`);
         } catch (e) {
           const message = e instanceof Error ? e.message : "采集失败";
           await this.monitors.markFetchError(id, message);

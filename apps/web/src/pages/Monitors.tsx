@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Drawer, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Popover, Segmented, Select, Tooltip } from "antd";
 import { ArrowDownOutlined, ArrowUpOutlined, CloudDownloadOutlined, DeleteOutlined, EditOutlined, MinusOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { formatValueOf } from "../lib/monitor-format";
-import type { MonitorHistory, MonitorItem, MonitorSignal } from "../lib/types";
+import type { BuiltinSource, MonitorHistory, MonitorItem, MonitorSignal } from "../lib/types";
 import { LineChart, Sparkline } from "../components/LineChart";
 import { Button, Chip, EmptyState, Fields, Field, Loading, Panel, Row } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
@@ -17,15 +18,14 @@ interface MonitorFormValues {
   unit?: string;
   rule: "below" | "above";
   targetValue?: number | null;
-  source: "manual" | "url";
-  fetchUrl?: string;
-  fetchPath?: string;
-  fetchHeaders?: string;
+  source: "manual" | "url" | "builtin";
+  fetchUrl?: string | null;
+  fetchPath?: string | null;
+  fetchHeaders?: string | null;
   intervalMin: number;
   note?: string;
 }
 
-const EMOJI_CHOICES = ["🖴", "🪙", "💱", "📈", "🏠", "✈️", "🎮", "⛽", "💊", "👁"];
 const INTERVAL_OPTIONS = [
   { label: "每 30 分钟", value: 30 },
   { label: "每小时", value: 60 },
@@ -61,6 +61,11 @@ export function MonitorsPage() {
   const grid = useStagger<HTMLDivElement>();
 
   const items = useQuery({ queryKey: ["monitors"], queryFn: () => api.get<MonitorItem[]>("/monitors") });
+  const builtins = useQuery({
+    queryKey: ["monitor-builtins"],
+    queryFn: () => api.get<BuiltinSource[]>("/monitors/builtins"),
+    enabled: creating || Boolean(editing),
+  });
   const detail = useQuery({
     queryKey: ["monitor-history", detailId, detailDays],
     queryFn: () => api.get<MonitorHistory>(`/monitors/${detailId}/history?days=${detailDays}`),
@@ -124,6 +129,7 @@ export function MonitorsPage() {
   });
 
   const source = Form.useWatch("source", form) ?? "manual";
+  const builtinKey = Form.useWatch("fetchPath", form);
 
   const openEditor = (item: MonitorItem | null) => {
     if (item) {
@@ -145,7 +151,7 @@ export function MonitorsPage() {
       setCreating(true);
       form.setFieldsValue({
         name: "",
-        emoji: "🖴",
+        emoji: "",
         unit: undefined,
         rule: "below",
         targetValue: undefined,
@@ -164,15 +170,18 @@ export function MonitorsPage() {
     const body: MonitorFormValues = {
       ...values,
       targetValue: values.targetValue ?? null,
-      fetchUrl: values.source === "url" ? values.fetchUrl : undefined,
-      fetchPath: values.source === "url" ? values.fetchPath : undefined,
-      fetchHeaders: values.source === "url" ? values.fetchHeaders : undefined,
+      fetchUrl: values.source === "url" ? values.fetchUrl : null,
+      fetchPath: values.source === "manual" ? null : values.fetchPath,
+      fetchHeaders: values.source === "url" ? values.fetchHeaders : null,
+      intervalMin: values.source === "builtin" ? 1440 : values.intervalMin,
     };
     if (editing) updateItem.mutate({ id: editing.id, body });
     else createItem.mutate(body);
   };
 
-  const rows = items.data ?? [];
+  const [searchParams] = useSearchParams();
+  const nameQuery = (searchParams.get("q") ?? "").trim();
+  const rows = (items.data ?? []).filter((m) => !nameQuery || m.name.includes(nameQuery));
 
   return (
     <div>
@@ -185,9 +194,13 @@ export function MonitorsPage() {
 
       {items.isLoading ? (
         <Loading label="LOADING MONITORS" />
-      ) : rows.length === 0 ? (
+      ) : (items.data ?? []).length === 0 ? (
         <div className="panel" style={{ marginTop: 14 }}>
           <EmptyState code="NO MONITORS">还没有监控项，比如盯一下硬盘价格</EmptyState>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="panel" style={{ marginTop: 14 }}>
+          <EmptyState code="NO MATCH">没有名称包含「{nameQuery}」的监控</EmptyState>
         </div>
       ) : (
         <div ref={grid.ref} className={`card-grid ${grid.className}`} style={{ gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))" }}>
@@ -197,12 +210,45 @@ export function MonitorsPage() {
               <article className="card" key={m.id} style={m.status === "paused" ? { opacity: 0.6 } : undefined}>
                 <div className="card-head">
                   <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
-                    <span style={{ fontSize: 22, lineHeight: 1 }}>{m.emoji}</span>
+                    <Popover
+                      trigger="click"
+                      destroyOnHidden
+                      onOpenChange={(open) => {
+                        if (!open) return;
+                        window.setTimeout(() => {
+                          const input = document.querySelector<HTMLInputElement>(".ant-popover input");
+                          input?.focus();
+                          input?.select();
+                        }, 0);
+                      }}
+                      content={
+                        <Input
+                          autoFocus
+                          maxLength={8}
+                          defaultValue={m.emoji}
+                          placeholder="自己填一个图标"
+                          onPressEnter={(e) => {
+                            updateItem.mutate({ id: m.id, body: { emoji: e.currentTarget.value.trim() } });
+                          }}
+                        />
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label={`修改${m.name}的图标`}
+                        title="修改图标"
+                        style={{ fontSize: 22, lineHeight: 1, background: "none", border: 0, padding: 0, cursor: "pointer" }}
+                      >
+                        {m.emoji || "＋"}
+                      </button>
+                    </Popover>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <h3 className="card-title">{m.name}</h3>
                         {m.status === "paused" && <Chip>已暂停</Chip>}
-                        <Chip>{m.source === "url" ? `自动 · ${m.intervalMin}分钟` : "手动"}</Chip>
+                        <Chip>
+                          {m.source === "builtin" ? "内置 · 每天" : m.source === "url" ? `自动 · ${m.intervalMin}分钟` : "手动"}
+                        </Chip>
                       </div>
                       <div className="card-meta">
                         <span>
@@ -214,10 +260,11 @@ export function MonitorsPage() {
                     </div>
                   </div>
                   <Dropdown
+                    trigger={["click"]}
                     menu={{
                       items: [
                         { key: "edit", icon: <EditOutlined />, label: "编辑" },
-                        ...(m.source === "url" ? [{ key: "fetch", icon: <CloudDownloadOutlined />, label: "立即采集" }] : []),
+                        ...(m.source === "url" || m.source === "builtin" ? [{ key: "fetch", icon: <CloudDownloadOutlined />, label: "立即采集" }] : []),
                         m.status === "active" ? { key: "pause", label: "暂停" } : { key: "resume", label: "恢复" },
                         { type: "divider" as const },
                         { key: "delete", icon: <DeleteOutlined />, label: "删除", danger: true },
@@ -268,6 +315,7 @@ export function MonitorsPage() {
                     )}
                   </span>
                   <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+                    {m.source !== "builtin" && (
                     <Popover
                       trigger="click"
                       content={
@@ -293,6 +341,7 @@ export function MonitorsPage() {
                     >
                       <Button variant="ghost" icon={<PlusOutlined style={{ fontSize: 11 }} />}>记录价格</Button>
                     </Popover>
+                    )}
                     <Button variant="ghost" onClick={() => setDetailId(m.id)}>详情</Button>
                   </div>
                 </div>
@@ -337,12 +386,12 @@ export function MonitorsPage() {
         confirmLoading={createItem.isPending || updateItem.isPending}
       >
         <Form form={form} layout="vertical">
-          <div className="grid grid-cols-[1fr_88px] gap-x-3">
+          <div className="grid grid-cols-[1fr_120px] gap-x-3">
             <Form.Item name="name" label="监控什么" rules={[{ required: true, message: "名称不能为空" }]}>
               <Input placeholder="比如：机械硬盘价格（4TB）" maxLength={60} />
             </Form.Item>
             <Form.Item name="emoji" label="图标">
-              <Select options={EMOJI_CHOICES.map((e) => ({ value: e, label: e }))} />
+              <Input maxLength={8} placeholder="自己填" />
             </Form.Item>
           </div>
           <div className="grid grid-cols-3 gap-x-3">
@@ -358,7 +407,7 @@ export function MonitorsPage() {
               <InputNumber min={0.0001} style={{ width: "100%" }} placeholder="可选" />
             </Form.Item>
             <Form.Item name="unit" label="单位">
-              <Input placeholder="元 / 元/克 / CNY" maxLength={16} />
+              <Input placeholder="元 / 元/克" maxLength={16} />
             </Form.Item>
           </div>
           <Form.Item name="source" label="数据来源" initialValue="manual">
@@ -366,10 +415,48 @@ export function MonitorsPage() {
               block
               options={[
                 { label: "手动记录", value: "manual" },
-                { label: "定时抓取 JSON", value: "url" },
+                { label: "内置信息源", value: "builtin" },
+                { label: "抓取 JSON", value: "url" },
               ]}
+              onChange={(value) => {
+                if (value !== "builtin") return;
+                const path = form.getFieldValue("fetchPath");
+                const known = (builtins.data ?? []).some((s) => s.key === path);
+                if (!known) form.setFieldsValue({ fetchPath: undefined, intervalMin: 1440 });
+              }}
             />
           </Form.Item>
+          {source === "builtin" && (
+            <Form.Item
+              name="fetchPath"
+              label="信息源"
+              rules={[{ required: true, message: "选择一个内置信息源" }]}
+              extra={
+                builtinKey === "hdd-4tb-usd-tb"
+                  ? "美国 4TB 最便宜标价 × 4 × 当天美元汇率，得到整盘人民币。图标自己填。"
+                  : builtins.data?.find((s) => s.key === builtinKey)?.credit
+              }
+            >
+              <Select
+                placeholder="汇率、黄金或 4TB 硬盘指数"
+                options={(builtins.data ?? []).map((s) => ({
+                  value: s.key,
+                  label: `${s.name}（${s.unit}）`,
+                }))}
+                onChange={(key: string) => {
+                  const picked = builtins.data?.find((s) => s.key === key);
+                  if (!picked) return;
+                  const currentName = form.getFieldValue("name");
+                  const known = (builtins.data ?? []).some((s) => s.name === currentName);
+                  form.setFieldsValue({
+                    unit: picked.unit,
+                    intervalMin: 1440,
+                    ...(currentName && !known ? {} : { name: picked.name }),
+                  });
+                }}
+              />
+            </Form.Item>
+          )}
           {source === "url" && (
             <>
               <Form.Item name="fetchUrl" label="抓取地址" rules={[{ required: true, message: "填一个返回 JSON 的 http(s) 地址" }]}>

@@ -36,15 +36,18 @@ export function prefetchPageCode(path: string): void {
 /** 首屏渲染完后的空闲预热：逐个拉取全部页面代码，之后切换页面无需等待下载 */
 export function warmupPageCode(): void {
   const paths = Object.keys(PAGE_LOADERS);
-  const idle: (cb: () => void) => ReturnType<typeof setTimeout> =
-    typeof window !== "undefined" && "requestIdleCallback" in window
-      ? (cb) => (window as unknown as { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(() => cb())
-      : (cb) => setTimeout(cb, 250);
+  const schedule = (cb: () => void) => {
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      window.requestIdleCallback(() => cb());
+      return;
+    }
+    setTimeout(cb, 250);
+  };
   let i = 0;
   const next = () => {
     if (i >= paths.length) return;
     void PAGE_LOADERS[paths[i++] ?? ""]?.().catch(() => undefined);
-    idle(next);
+    schedule(next);
   };
-  idle(next);
+  schedule(next);
 }

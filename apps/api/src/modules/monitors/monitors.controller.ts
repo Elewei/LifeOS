@@ -2,22 +2,32 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query 
 import { z } from "zod";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
+import { BUILTIN_SOURCES, isBuiltinKey } from "./builtin-sources";
 import { MonitorsService } from "./monitors.service";
 
 const DAY_MS = 86400_000;
 
-const CreateItem = z.object({
+const SourceFields = {
   name: z.string().trim().min(1, "名称不能为空").max(60),
-  emoji: z.string().max(8).default("👁"),
-  unit: z.string().trim().max(16).optional(),
+  emoji: z.string().max(8).default(""),
+  unit: z.string().trim().max(16).nullish(),
   rule: z.enum(["below", "above"]).default("below"),
   targetValue: z.number().positive().max(1e12).nullish(),
-  source: z.enum(["manual", "url"]).default("manual"),
+  source: z.enum(["manual", "url", "builtin"]).default("manual"),
   fetchUrl: z.string().url("抓取地址必须是合法 URL").nullish(),
   fetchPath: z.string().trim().max(120).nullish(),
   fetchHeaders: z.string().max(2000).nullish(),
   intervalMin: z.number().int().min(15).max(1440).default(60),
   note: z.string().trim().max(500).nullish(),
+};
+
+const CreateItem = z.object(SourceFields).superRefine((val, ctx) => {
+  if (val.source === "url" && !val.fetchUrl) {
+    ctx.addIssue({ code: "custom", path: ["fetchUrl"], message: "填一个返回 JSON 的地址" });
+  }
+  if (val.source === "builtin" && !isBuiltinKey(val.fetchPath)) {
+    ctx.addIssue({ code: "custom", path: ["fetchPath"], message: "选择一个内置信息源" });
+  }
 });
 
 const UpdateItem = z.object({
@@ -26,14 +36,29 @@ const UpdateItem = z.object({
   unit: z.string().trim().max(16).nullish(),
   rule: z.enum(["below", "above"]).optional(),
   targetValue: z.number().positive().max(1e12).nullish(),
-  source: z.enum(["manual", "url"]).optional(),
-  fetchUrl: z.string().url().nullish(),
+  source: z.enum(["manual", "url", "builtin"]).optional(),
+  fetchUrl: z.string().url("抓取地址必须是合法 URL").nullish(),
   fetchPath: z.string().trim().max(120).nullish(),
   fetchHeaders: z.string().max(2000).nullish(),
   intervalMin: z.number().int().min(15).max(1440).optional(),
   status: z.enum(["active", "paused"]).optional(),
   note: z.string().trim().max(500).nullish(),
+}).superRefine((val, ctx) => {
+  if (val.source === "url" && !val.fetchUrl) {
+    ctx.addIssue({ code: "custom", path: ["fetchUrl"], message: "填一个返回 JSON 的地址" });
+  }
+  if (val.source === "builtin" && !isBuiltinKey(val.fetchPath)) {
+    ctx.addIssue({ code: "custom", path: ["fetchPath"], message: "选择一个内置信息源" });
+  }
 });
+
+/** 手动项不留抓取配置；内置项只留信息源 key，每天采一次。 */
+function applySource<T extends { source?: string; fetchUrl?: string | null; fetchPath?: string | null; fetchHeaders?: string | null; intervalMin?: number }>(dto: T): T {
+  if (dto.source === "manual") return { ...dto, fetchUrl: null, fetchPath: null, fetchHeaders: null };
+  if (dto.source === "builtin") return { ...dto, fetchUrl: null, fetchHeaders: null, intervalMin: 1440 };
+  if (dto.source === "url") return { ...dto, fetchPath: dto.fetchPath ?? null };
+  return dto;
+}
 
 @Controller("monitors")
 export class MonitorsController {
@@ -77,14 +102,20 @@ export class MonitorsController {
     );
   }
 
+  /** 可选的内置信息源。前端用这份清单，不自己写死地址。 */
+  @Get("builtins")
+  builtins() {
+    return BUILTIN_SOURCES;
+  }
+
   @Post()
   create(@Body(new ZodPipe(CreateItem)) dto: z.infer<typeof CreateItem>) {
-    return this.db.monitorItem.create({ data: dto });
+    return this.db.monitorItem.create({ data: applySource(dto) });
   }
 
   @Patch(":id")
   async update(@Param("id", ParseIntPipe) id: number, @Body(new ZodPipe(UpdateItem)) dto: z.infer<typeof UpdateItem>) {
-    await this.db.monitorItem.update({ where: { id }, data: dto });
+    await this.db.monitorItem.update({ where: { id }, data: applySource(dto) });
     return this.db.monitorItem.findUniqueOrThrow({ where: { id } });
   }
 
@@ -139,8 +170,8 @@ export class MonitorsController {
   @Post(":id/fetch")
   async fetchNow(@Param("id", ParseIntPipe) id: number) {
     try {
-      const value = await this.monitors.fetchOnce(id);
-      return { ok: true, value };
+      const { value, reused } = await this.monitors.fetchOnce(id);
+      return { ok: true, value, reused };
     } catch (e) {
       const message = e instanceof Error ? e.message : "采集失败";
       await this.monitors.markFetchError(id, message);

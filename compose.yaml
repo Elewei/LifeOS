@@ -1,0 +1,31 @@
+# 飞牛上给局域网用。数据只在命名卷 lifeos-data 里，删容器不会删库。
+services:
+  lifeos:
+    build: .
+    image: lifeos:nas
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      NODE_ENV: production
+      LIFEOS_SERVE_WEB: "1"
+      DATABASE_URL: file:/data/lifeos.db
+      NODE_OPTIONS: --max-old-space-size=160
+    volumes:
+      - lifeos-data:/data
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8080/api/overview/today').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+volumes:
+  lifeos-data:

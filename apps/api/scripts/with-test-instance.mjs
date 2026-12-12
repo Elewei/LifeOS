@@ -18,7 +18,7 @@
  *
  * 需要先有构建产物：保持 `pnpm dev` 在跑，或先执行一次 `pnpm build`。
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -48,6 +48,12 @@ const workDir = resolve(tmpdir(), `lifeos-test-${process.pid}`);
 mkdirSync(workDir, { recursive: true });
 const dbCopy = resolve(workDir, "test.db");
 copyFileSync(srcDb, dbCopy);
+// 副本跟上代码里的迁移。不改日常库。
+execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
+  cwd: apiRoot,
+  env: { ...process.env, DATABASE_URL: `file:${dbCopy}` },
+  stdio: "inherit",
+});
 
 let child = null;
 let stopping = false;

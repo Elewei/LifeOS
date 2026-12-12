@@ -31,7 +31,9 @@ async function bootstrap() {
  */
 function serveWeb(app: NestExpressApplication): void {
   if (process.env.LIFEOS_SERVE_WEB !== "1") return;
-  const dist = resolve(__dirname, "..", "..", "web", "dist");
+  const dist = process.env.LIFEOS_WEB_DIST
+    ? resolve(process.env.LIFEOS_WEB_DIST)
+    : resolve(__dirname, "..", "..", "web", "dist");
   const indexHtml = join(dist, "index.html");
   if (!existsSync(indexHtml)) {
     // eslint-disable-next-line no-console

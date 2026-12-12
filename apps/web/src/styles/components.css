@@ -11,30 +11,16 @@
   overflow: hidden;
 }
 .panel::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: var(--cut);
-  height: var(--cut);
-  background: linear-gradient(
-    225deg,
-    var(--cut-fill) 50%,
-    var(--line-2) 50%,
-    var(--line-2) 53%,
-    transparent 53%
-  );
-  z-index: 1;
-  pointer-events: none;
+  display: none;
 }
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 10px 14px;
+  gap: 12px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--line);
   position: relative;
-  background: var(--surface-2);
+  background: transparent;
 }
 .panel-head::after {
   content: "";
@@ -56,10 +42,10 @@
 }
 .panel-title {
   color: var(--text);
-  font-family: var(--f-display);
-  font-size: var(--fs-md);
-  font-weight: 600;
-  letter-spacing: var(--ls-label);
+  font-family: "Oswald", var(--f-display), var(--f-sans);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 .panel-count {
@@ -711,16 +697,13 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  padding: 15px 16px;
+  padding: 20px 22px;
   position: relative;
   overflow: hidden;
-  transition:
-    border-color var(--t-base) var(--ease),
-    transform var(--t-base) var(--ease);
+  transition: border-color var(--t-base) var(--ease);
 }
 .card:hover {
   border-color: var(--line-3);
-  transform: translateY(-2px);
 }
 .card-head {
   display: flex;
@@ -730,8 +713,10 @@
 }
 .card-title {
   color: var(--text);
-  font-size: var(--fs-lg);
-  font-weight: 500;
+  font-family: "Oswald", var(--f-display), var(--f-sans);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 .card-meta {

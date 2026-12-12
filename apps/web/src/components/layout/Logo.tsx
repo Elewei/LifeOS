@@ -23,12 +23,12 @@ export function Logo({ size = 28 }: { size?: number }) {
       aria-label="LifeOS"
     >
       <g fill="var(--logo-body)">
-        <path d="M0 0H13V17H0Z" />
-        <path d="M16 0H23L32 9V17H16Z" />
-        <path d="M0 20H13V32H9L0 23Z" />
+        <path d="M0 0H15V15H0Z" />
+        <path d="M17 0H25L32 7V15H17Z" />
+        <path d="M0 17H15V25L8 32H0Z" />
       </g>
       {/* 右下模块：品牌锚点，深浅两版都保持黄色 */}
-      <path d="M16 20H32V32H16Z" fill="var(--logo-accent)" />
+      <path d="M17 17H32V32H17Z" fill="var(--logo-accent)" />
     </svg>
   );
 }

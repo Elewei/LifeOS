@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Popconfirm } from "antd";
 import { DeleteOutlined, EditOutlined, ExportOutlined } from "@ant-design/icons";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { money } from "../lib/format";
 import type { Project, ProjectDetail, ProjectStatus } from "../lib/types";
@@ -46,7 +46,9 @@ export function ProjectsPage() {
     });
   };
 
-  const rows = (projects.data ?? []).filter((p) => filter === "all" || p.status === filter);
+  const [searchParams] = useSearchParams();
+  const nameQuery = (searchParams.get("q") ?? "").trim();
+  const rows = (projects.data ?? []).filter((p) => (filter === "all" || p.status === filter) && (!nameQuery || p.name.includes(nameQuery)));
 
   return (
     <div>
@@ -80,7 +82,7 @@ export function ProjectsPage() {
       ) : rows.length === 0 ? (
         <section className="panel" style={{ marginTop: 14 }}>
           <EmptyState code={projects.data?.length ? "NO MATCH" : "NO PROJECTS"}>
-            {projects.data?.length ? "这个状态下没有项目" : "还没有项目，把正在推进的事登记进来，再拆成里程碑和任务"}
+            {nameQuery ? `没有名称包含「${nameQuery}」的项目` : projects.data?.length ? "这个状态下没有项目" : "还没有项目，把正在推进的事登记进来，再拆成里程碑和任务"}
           </EmptyState>
           {projects.data?.length === 0 && (
             <div style={{ display: "flex", justifyContent: "center", paddingBottom: 18 }}>

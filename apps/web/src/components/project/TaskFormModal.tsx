@@ -219,6 +219,7 @@ interface TaskFormValues {
 }
 
 export interface TaskFormDefaults {
+  title?: string;
   projectId?: number | null;
   milestoneId?: number | null;
   stage?: TaskStage;
@@ -263,7 +264,7 @@ export function TaskFormModal({
   const candidates = parentCandidates ?? pool.data ?? [];
 
   const initials: TaskFormValues = {
-    title: editing?.title ?? "",
+    title: editing?.title ?? defaults?.title ?? "",
     notes: editing?.notes ?? undefined,
     priority: editing?.priority ?? "normal",
     tag: editing?.tag ?? undefined,

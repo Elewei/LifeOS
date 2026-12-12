@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query 
 import { z } from "zod";
 import { isRealDay } from "@lifeos/shared";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, centsToYuan, firstDayOfMonth, localDay, localMonth, shiftMonth, yuanToCents } from "@lifeos/shared";
+import { parseQianjiCsv, toQianjiCsv } from "./qianji";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ZodPipe } from "../../common/zod.pipe";
 
@@ -74,6 +75,44 @@ export class LedgerController {
   async remove(@Param("id", ParseIntPipe) id: number) {
     await this.db.ledgerEntry.delete({ where: { id } });
     return { ok: true };
+  }
+
+  /** 导入一份钱迹 CSV。同一账单号再次导入会更新，不会重复。手记的账不动。 */
+  @Post("import")
+  async importCsv(@Body(new ZodPipe(z.object({ csv: z.string().min(1, "文件是空的").max(5_000_000) }))) body: { csv: string }) {
+    const parsed = parseQianjiCsv(body.csv);
+    let imported = 0;
+    let updated = 0;
+    for (const entry of parsed.entries) {
+      const data = {
+        kind: entry.kind,
+        cents: yuanToCents(entry.amount),
+        category: entry.category,
+        memo: entry.memo,
+        spentOn: entry.day,
+        externalId: entry.externalId,
+      };
+      const existing = await this.db.ledgerEntry.findUnique({ where: { externalId: entry.externalId } });
+      if (existing) {
+        await this.db.ledgerEntry.update({ where: { id: existing.id }, data });
+        updated++;
+      } else {
+        await this.db.ledgerEntry.create({ data });
+        imported++;
+      }
+    }
+    return { imported, updated, skipped: parsed.skipped };
+  }
+
+  /** 导出某月流水，列与钱迹 CSV 对齐，方便留档。 */
+  @Get("export")
+  async exportMonth(@Query("month") month?: string) {
+    const [gte, lt] = monthBounds(month);
+    const rows = await this.db.ledgerEntry.findMany({
+      where: { spentOn: { gte, lt } },
+      orderBy: [{ spentOn: "asc" }, { id: "asc" }],
+    });
+    return { month: monthOf(month), csv: toQianjiCsv(rows) };
   }
 
   /** 月度汇总 + 分类占比 + 近 6 个月趋势 */

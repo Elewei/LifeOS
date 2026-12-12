@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select } from "antd";
 import { DeleteOutlined, EditOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
@@ -67,6 +67,7 @@ export function LedgerPage() {
   const [projectFilter, setProjectFilter] = useState<string | undefined>();
   const [form] = Form.useForm<EntryFormValues>();
   const list = useStagger<HTMLDivElement>();
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const entries = useQuery({
     queryKey: ["ledger", month, projectFilter],
@@ -112,6 +113,31 @@ export function LedgerPage() {
       void message.success("已删除");
     },
   });
+  const importCsv = useMutation({
+    mutationFn: (csv: string) => api.post<{ imported: number; updated: number; skipped: number }>("/ledger/import", { csv }),
+    onSuccess: (result) => {
+      invalidate();
+      void message.success(`导入 ${result.imported} 笔，更新 ${result.updated} 笔，跳过 ${result.skipped} 笔`);
+    },
+    onError: (e: Error) => void message.error(e.message),
+  });
+
+  const exportMonth = async () => {
+    const file = await api.get<{ csv: string }>(`/ledger/export?month=${month}`);
+    const blob = new Blob([file.csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lifeos-ledger-${month}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const onPickCsv = async (file: File | undefined) => {
+    if (!file) return;
+    const csv = await file.text();
+    importCsv.mutate(csv);
+  };
 
   const kind = Form.useWatch("kind", form) ?? "expense";
   const categoryOptions = useMemo(() => {
@@ -167,9 +193,23 @@ export function LedgerPage() {
       <PageHead
         eyebrow="LEDGER"
         title="记账"
-        desc="看清钱去哪儿了，预算才有依据"
+        desc="钱迹按月导入后，在这里看分类和近 6 个月走势"
         actions={
           <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={(e) => {
+                void onPickCsv(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <Button variant="ghost" disabled={importCsv.isPending} onClick={() => fileRef.current?.click()}>
+              导入钱迹
+            </Button>
+            <Button variant="ghost" onClick={() => void exportMonth()}>导出本月</Button>
             <div className="seg-ctl" style={{ alignItems: "center" }}>
               <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="上一月">
                 <LeftOutlined style={{ fontSize: 11 }} />
@@ -261,7 +301,7 @@ export function LedgerPage() {
 
           <Panel no="04" title="流水明细" count={`${rows.length} 笔`}>
             {rows.length === 0 ? (
-              <EmptyState code="NO ENTRIES">本月还没有记录</EmptyState>
+              <EmptyState code="NO ENTRIES">本月还没有记录。从钱迹导出 CSV 后点「导入钱迹」，分类和趋势会出现在上面</EmptyState>
             ) : (
               <div ref={list.ref} className={list.className}>
                 {rows.map((e) => (
@@ -271,6 +311,7 @@ export function LedgerPage() {
                       <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span>{LEDGER_CATEGORY_EMOJI[e.category] ?? "📦"}</span>
                         <span>{e.category}</span>
+                        {e.externalId && <Chip>钱迹</Chip>}
                         {e.project && <Chip tone="blue">{e.project.name}</Chip>}
                         {e.memo && <span style={{ color: "var(--text-3)", fontSize: "var(--fs-xs)" }}>{e.memo}</span>}
                       </span>

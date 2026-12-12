@@ -4,6 +4,7 @@ node_modules/
 # builds
 dist/
 build/
+.test-env/web-dist/
 *.tsbuildinfo
 
 # databases — 本地数据不入库

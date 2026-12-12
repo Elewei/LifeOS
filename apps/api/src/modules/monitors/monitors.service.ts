@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { builtinSource, fetchBuiltin, isBuiltinKey } from "./builtin-sources";
 
 export type MonitorSignal = "buy" | "watch" | "high" | "none" | "empty";
 
@@ -10,10 +11,14 @@ export interface MonitorAdvice {
   trend: "up" | "down" | "flat" | "unknown";
 }
 
+/** price：低于目标价说「建议买入」。level：汇率这类只说有没有过你设的线。 */
+export type AdviceVoice = "price" | "level";
+
 export interface AssessInput {
   rule: string;
   targetValue: number | null;
   unit?: string | null;
+  voice?: AdviceVoice;
   /** 按时间升序的样本值 */
   valuesAsc: number[];
 }
@@ -35,8 +40,20 @@ export function assessMonitor(input: AssessInput): MonitorAdvice {
     return { signal: "none", label: "未设目标", reason: "设置目标价后才会给出买入建议", trend };
   }
 
-  // 目标价是主判据
+  const voice = input.voice ?? "price";
+  const unit = input.unit ? ` ${input.unit}` : "";
+
+  // 目标价是主判据。汇率过线不叫买入。
   const hitTarget = rule === "above" ? current >= targetValue : current <= targetValue;
+  if (hitTarget && voice === "level") {
+    const where = rule === "above" ? "高于" : "低于";
+    return {
+      signal: "watch",
+      label: `${where}你设的 ${targetValue}`,
+      reason: `当前 ${round2(current)}${unit}，你设的线是 ${targetValue}${unit}`,
+      trend,
+    };
+  }
   if (hitTarget) {
     const diff = Math.abs(current - targetValue);
     const where = rule === "above" ? "已高于" : "已低于";
@@ -44,6 +61,14 @@ export function assessMonitor(input: AssessInput): MonitorAdvice {
       signal: "buy",
       label: "建议买入",
       reason: `${where}目标价 ${targetValue}（差 ${round2(diff)}）`,
+      trend,
+    };
+  }
+  if (voice === "level") {
+    return {
+      signal: "none",
+      label: "还在目标内",
+      reason: `当前 ${round2(current)}${unit}，还没到你设的 ${targetValue}${unit}`,
       trend,
     };
   }
@@ -72,7 +97,7 @@ export function assessMonitor(input: AssessInput): MonitorAdvice {
   return {
     signal: "high",
     label: rule === "below" ? "价格偏高" : "尚有距离",
-    reason: `距目标价还有 ${belowTargetPct}%，分位 ${Math.round(percentile * 100)}%`,
+    reason: `距目标价还有 ${Math.abs(belowTargetPct)}%，分位 ${Math.round(percentile * 100)}%`,
     trend,
   };
 }
@@ -97,6 +122,10 @@ function percentileOf(values: number[], v: number): number {
 const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / (xs.length || 1);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+function adviceVoice(source?: string | null, fetchPath?: string | null): AdviceVoice {
+  return source === "builtin" && builtinSource(fetchPath)?.voice === "level" ? "level" : "price";
+}
+
 @Injectable()
 export class MonitorsService {
   private readonly logger = new Logger(MonitorsService.name);
@@ -113,11 +142,19 @@ export class MonitorsService {
     return rows.map((r) => r.value);
   }
 
-  async assessItem(item: { id: number; rule: string; targetValue: number | null; unit?: string | null }): Promise<MonitorAdvice> {
+  async assessItem(item: {
+    id: number;
+    rule: string;
+    targetValue: number | null;
+    unit?: string | null;
+    source?: string;
+    fetchPath?: string | null;
+  }): Promise<MonitorAdvice> {
     return assessMonitor({
       rule: item.rule,
       targetValue: item.targetValue,
       unit: item.unit,
+      voice: adviceVoice(item.source, item.fetchPath),
       valuesAsc: await this.valuesAsc(item.id),
     });
   }
@@ -128,7 +165,13 @@ export class MonitorsService {
     const alerts = [];
     for (const item of items) {
       const values = await this.valuesAsc(item.id);
-      const advice = assessMonitor({ rule: item.rule, targetValue: item.targetValue, valuesAsc: values });
+      const advice = assessMonitor({
+        rule: item.rule,
+        targetValue: item.targetValue,
+        unit: item.unit,
+        voice: adviceVoice(item.source, item.fetchPath),
+        valuesAsc: values,
+      });
       if (advice.signal !== "buy") continue;
       alerts.push({
         id: item.id,
@@ -144,11 +187,32 @@ export class MonitorsService {
   }
 
   /**
-   * 抓取一次 url 型监控项并落一个 auto 样本。
-   * 返回样本值；失败抛错（由调用方记录 lastError）。
+   * 抓取一次 url 或内置信息源，并落一个 auto 样本。
+   * 内置源当天已有自动点时直接返回那个数，不再请求上游。
+   * 失败抛错（由调用方记录 lastError）。
    */
-  async fetchOnce(itemId: number): Promise<number> {
+  async fetchOnce(itemId: number): Promise<{ value: number; reused: boolean }> {
     const item = await this.db.monitorItem.findUniqueOrThrow({ where: { id: itemId } });
+    if (item.source === "builtin") {
+      if (!isBuiltinKey(item.fetchPath)) throw new Error("该监控项没有配置内置信息源");
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const today = await this.db.monitorSample.findFirst({
+        where: { itemId, source: "auto", takenAt: { gte: start } },
+        orderBy: { takenAt: "desc" },
+      });
+      if (today) return { value: today.value, reused: true };
+      const num = await fetchBuiltin(item.fetchPath);
+      const credit = builtinSource(item.fetchPath)?.credit;
+      await this.db.monitorSample.create({
+        data: { itemId, value: num, source: "auto", memo: credit },
+      });
+      await this.db.monitorItem.update({
+        where: { id: itemId },
+        data: { lastFetchedAt: new Date(), lastError: null },
+      });
+      return { value: num, reused: false };
+    }
     if (item.source !== "url" || !item.fetchUrl) throw new Error("该监控项没有配置抓取地址");
 
     const headers: Record<string, string> = {};
@@ -184,7 +248,7 @@ export class MonitorsService {
       where: { id: itemId },
       data: { lastFetchedAt: new Date(), lastError: null },
     });
-    return num;
+    return { value: num, reused: false };
   }
 
   /** 记录抓取失败原因（调度器调用） */
@@ -198,7 +262,13 @@ export class MonitorsService {
   /** 到期的 url 型监控项 */
   async dueItems(): Promise<{ id: number }[]> {
     const items = await this.db.monitorItem.findMany({
-      where: { status: "active", source: "url", fetchUrl: { not: null } },
+      where: {
+        status: "active",
+        OR: [
+          { source: "url", fetchUrl: { not: null } },
+          { source: "builtin", fetchPath: { not: null } },
+        ],
+      },
       select: { id: true, intervalMin: true, lastFetchedAt: true },
     });
     const now = Date.now();
