@@ -8,6 +8,15 @@
 
 单用户，免登录。账本、日记和监控都在你自己的 SQLite 里，仓库不带数据库。
 
+下面是示例数据铺满后的界面。
+
+| 今日 | 任务 |
+| --- | --- |
+| ![今日：待办、习惯、目标、支出和监控信号](showcase/today.png) | ![任务：未完成列表，带优先级、项目和截止日期](showcase/tasks.png) |
+| 记账 | 监控 |
+| ![记账：本月收支、分类占比、六个月趋势和流水](showcase/ledger.png) | ![监控：硬盘、黄金和汇率的走势](showcase/monitors.png) |
+
+![项目工作区：里程碑、任务树和进度](showcase/project.png)
 
 ## 工作台
 
@@ -77,23 +86,19 @@ packages/shared  日期、金额、两边共用的常量
 
 [中文](#zh) · English
 
-A local life workbench for one person. The interface is built in the visual language of *Arknights: Endfield*: a smoked-charcoal or cement surface, lemon yellow for where to look, orange for what is about to expire, lime only for a gain, blue only for a quantity.
+A local life workbench for one person. The interface follows the design language of *Arknights: Endfield*.
 
 No account. No login. The ledger, the diary, and the monitors live in a SQLite file on your machine. This repository does not include a database.
 
-## The surface
+The same screens, filled with the sample dataset:
 
-| Role | Where it appears |
+| Today | Tasks |
 | --- | --- |
-| Lemon yellow | Navigation, selection, system actions, progress |
-| Orange | Notices, countdowns, rank |
-| Lime | Gains, such as a rise |
-| Blue | Quantities and trends |
-| Red / green | Danger, confirmation |
+| ![Today: open work, habits, goals, spending, and monitor signals](showcase/today.png) | ![Tasks: the open list, with priority, project, and due day](showcase/tasks.png) |
+| Ledger | Monitors |
+| ![Ledger: this month, category share, a six-month trend, and the entries](showcase/ledger.png) | ![Monitors: drive, gold, and the dollar rate](showcase/monitors.png) |
 
-Shape follows the same rule. Cut corners, wedges, and brackets belong to panels and navigation. Circles belong to gauges and marks. Pills are reserved for filters and compact controls. Dark and light are two materials, and yellow text on the light surface is darkened so it stays readable.
-
-The mark in the sidebar is four blocks. The lower-right block stays yellow.
+![Project workspace: milestones, the task tree, and progress](showcase/project.png)
 
 ## The bench
 
