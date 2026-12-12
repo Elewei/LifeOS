@@ -12,37 +12,67 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// 任务 —— 收集箱模型：doneAt 为空即未完成，非空即完成时刻
+/// 任务 —— 收集箱模型：doneAt 为空即未完成，非空即完成时刻。
+/// 层级：项目 → 里程碑 → 任务 → 子任务（parentId 指向上级任务）。
+/// 子任务的 projectId / milestoneId 由后端强制继承父任务，保证整棵树归属一致。
 model Task {
-  id        Int       @id @default(autoincrement())
-  title     String
-  notes     String?
-  priority  String    @default("normal") // low | normal | high
-  tag       String?
-  dueDay    String? // YYYY-MM-DD
-  projectId Int?
-  project   Project?  @relation(fields: [projectId], references: [id])
-  doneAt    DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id          Int        @id @default(autoincrement())
+  title       String
+  notes       String?
+  priority    String     @default("normal") // low | normal | high
+  tag         String?
+  dueDay      String? // YYYY-MM-DD
+  projectId   Int?
+  project     Project?   @relation(fields: [projectId], references: [id])
+  milestoneId Int? // 所属里程碑（与项目同属一层）
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  parentId    Int? // 上级任务；为空即顶层任务
+  parent      Task?      @relation("TaskTree", fields: [parentId], references: [id], onDelete: SetNull)
+  subTasks    Task[]     @relation("TaskTree")
+  /// 阶段：todo 待办 | doing 进行中。doneAt 非空即已完成，此时 stage 不再有意义
+  stage       String     @default("todo")
+  doneAt      DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   @@index([doneAt, createdAt])
   @@index([dueDay])
+  @@index([projectId, doneAt])
+  @@index([milestoneId])
+  @@index([parentId])
+}
+
+/// 里程碑 —— 项目内的阶段/交付节点，任务可挂在它下面；进度 = 其下任务完成占比
+model Milestone {
+  id        Int      @id @default(autoincrement())
+  projectId Int
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  dueDay    String? // YYYY-MM-DD
+  note      String?
+  sortOrder Int      @default(0)
+  doneAt    DateTime? // 非空即已达成
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tasks     Task[]
+
+  @@index([projectId, sortOrder])
 }
 
 /// 项目 —— 轻量项目档案：状态 + 下一步 + 入口（调研报告 §6.1-2）
 model Project {
-  id         Int       @id @default(autoincrement())
-  name       String
-  status     String    @default("active") // idea | active | paused | done
-  nextAction String? // 下一步是什么
-  dueDay     String? // YYYY-MM-DD
-  entryUrl   String? // 仓库 / 站点 / 后台入口
-  note       String?
-  createdAt  DateTime  @default(now())
-  tasks      Task[]
+  id            Int           @id @default(autoincrement())
+  name          String
+  status        String        @default("active") // idea | active | paused | done
+  nextAction    String? // 下一步是什么
+  dueDay        String? // YYYY-MM-DD
+  entryUrl      String? // 仓库 / 站点 / 后台入口
+  note          String?
+  createdAt     DateTime      @default(now())
+  tasks         Task[]
+  milestones    Milestone[]
   ledgerEntries LedgerEntry[]
-  leads      Lead[]
+  leads         Lead[]
 
   @@index([status])
 }

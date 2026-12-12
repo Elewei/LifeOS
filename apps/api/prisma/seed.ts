@@ -67,6 +67,79 @@ async function main() {
     ],
   });
 
+  /* ---------------- 项目：里程碑 → 任务 → 子任务（层级示例） ---------------- */
+  // 先解开其它表对项目的引用，才能重建项目
+  await db.lead.updateMany({ where: { projectId: { not: null } }, data: { projectId: null } });
+  await db.milestone.deleteMany();
+  await db.project.deleteMany();
+
+  const lifeos = await db.project.create({
+    data: {
+      name: "LifeOS 迭代",
+      status: "active",
+      nextAction: "把项目工作区页做完并提交",
+      dueDay: daysAgo(-10),
+      entryUrl: "http://localhost:5174/projects",
+      note: "个人生活工作台：任务、习惯、记账、目标、监控",
+    },
+  });
+  const [mPlan, mPerf, mShip] = await Promise.all([
+    db.milestone.create({ data: { projectId: lifeos.id, title: "项目管理层级", dueDay: daysAgo(-7) } }),
+    db.milestone.create({ data: { projectId: lifeos.id, title: "性能与加载体验", dueDay: daysAgo(3) } }),
+    db.milestone.create({ data: { projectId: lifeos.id, title: "上线准备", dueDay: daysAgo(2), doneAt: daysAgoAt(2, 18, 0) } }),
+  ]);
+
+  /** 建一个任务并（可选）挂上子任务；子任务继承父任务的项目与里程碑 */
+  async function seedTask(
+    parent: { projectId: number; milestoneId: number },
+    title: string,
+    opts: { priority?: "high" | "normal" | "low"; dueDay?: string; doneAt?: Date; stage?: string; subs?: { title: string; done?: boolean }[] } = {},
+  ) {
+    const task = await db.task.create({
+      data: {
+        title,
+        priority: opts.priority ?? "normal",
+        dueDay: opts.dueDay,
+        doneAt: opts.doneAt,
+        stage: opts.stage ?? "todo",
+        tag: "工作",
+        projectId: parent.projectId,
+        milestoneId: parent.milestoneId,
+      },
+    });
+    if (opts.subs?.length) {
+      await db.task.createMany({
+        data: opts.subs.map((s, i) => ({
+          title: s.title,
+          parentId: task.id,
+          projectId: parent.projectId,
+          milestoneId: parent.milestoneId,
+          doneAt: s.done ? daysAgoAt(1, 10 + i, 0) : null,
+          tag: "工作",
+        })),
+      });
+    }
+  }
+
+  await seedTask({ projectId: lifeos.id, milestoneId: mPlan.id }, "设计任务层级数据模型", {
+    doneAt: daysAgoAt(6, 16, 0),
+    subs: [{ title: "梳理项目 / 里程碑 / 任务 / 子任务的关系", done: true }, { title: "写迁移脚本并在副本库上演练", done: true }],
+  });
+  await seedTask({ projectId: lifeos.id, milestoneId: mPlan.id }, "实现里程碑与任务归属接口", {
+    stage: "doing",
+    subs: [{ title: "里程碑增删改查", done: true }, { title: "进度汇总（项目 / 里程碑 / 父任务）", done: true }, { title: "防环与继承校验", done: true }],
+  });
+  await seedTask({ projectId: lifeos.id, milestoneId: mPlan.id }, "项目工作区页面", {
+    priority: "high",
+    dueDay: daysAgo(-2),
+    subs: [{ title: "任务树视图" }, { title: "看板视图" }, { title: "里程碑管理" }],
+  });
+  await seedTask({ projectId: lifeos.id, milestoneId: mPerf.id }, "首屏加载优化", {
+    doneAt: daysAgoAt(1, 20, 30),
+    subs: [{ title: "拆分组件库，改用生产构建", done: true }, { title: "骨架屏与加载进度条", done: true }],
+  });
+  await seedTask({ projectId: lifeos.id, milestoneId: mShip.id }, "写发布说明", { doneAt: daysAgoAt(2, 18, 10) });
+
   /* ---------------- 习惯 ---------------- */
   const [qiChuang, yueDu, heShui, yunDong, fuPan] = await Promise.all([
     db.habit.create({ data: { name: "早起 7:00", emoji: "🌅", accent: "#f59e0b", cadence: "daily" } }),
@@ -216,6 +289,8 @@ async function main() {
     goals: await db.goal.count(),
     monitors: await db.monitorItem.count(),
     samples: await db.monitorSample.count(),
+    projects: await db.project.count(),
+    milestones: await db.milestone.count(),
   };
   // eslint-disable-next-line no-console
   console.log(`[seed] 完成 ✓  ${JSON.stringify(counts)}  (today=${today}, 本月=${thisMonth}, 当月已过 ${todayDom} 天)`);

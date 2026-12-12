@@ -456,6 +456,9 @@
   color: var(--text-2);
   font-weight: 400;
 }
+.statusbar b.is-warn {
+  color: var(--orange);
+}
 .statusbar .sp {
   margin-left: auto;
 }

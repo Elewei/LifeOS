@@ -14,6 +14,7 @@ const GROUP_ICON: Record<string, string> = {
   diary: "☷",
   ledger: "¥",
   projects: "▣",
+  milestones: "◆",
   goals: "◎",
   habits: "↻",
   renewals: "⏰",

@@ -208,7 +208,7 @@ export const NAV_MODULES: NavModule[] = [
 /** 路由 → 页面标题 */
 export const ROUTE_TITLES: Record<string, string> = {
   "/": "今日",
-  "/tasks": "任务收集箱",
+  "/tasks": "任务",
   "/calendar": "任务日历",
   "/habits": "习惯打卡",
   "/ledger": "记账",
@@ -220,7 +220,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   "/reports": "周报月报",
   "/backup": "数据备份",
   "/notes": "知识库",
-  "/projects": "项目档案",
+  "/projects": "项目",
   "/leads": "线索跟进",
   "/renewals": "到期提醒",
 };

@@ -21,7 +21,7 @@ function clip(text: string | null | undefined, max = 60): string | null {
 }
 
 /**
- * 全局搜索：一次请求跨 10 张表检索。
+ * 全局搜索：一次请求跨 11 张表检索。
  * SQLite 的 contains 即 LIKE，中文按字面匹配足够；单用户本地数据量小，不需要 FTS。
  */
 @Controller("search")
@@ -33,7 +33,7 @@ export class SearchController {
     const kw = (q ?? "").trim();
     if (kw.length < 1) return { q: kw, total: 0, groups: [] };
 
-    const [tasks, notes, diary, ledger, contacts, projects, goals, habits, renewals, leads] = await Promise.all([
+    const [tasks, notes, diary, ledger, contacts, projects, milestones, goals, habits, renewals, leads] = await Promise.all([
       this.db.task.findMany({
         where: { OR: [{ title: { contains: kw } }, { notes: { contains: kw } }, { tag: { contains: kw } }] },
         orderBy: { createdAt: "desc" },
@@ -72,6 +72,12 @@ export class SearchController {
         where: { OR: [{ name: { contains: kw } }, { nextAction: { contains: kw } }, { note: { contains: kw } }] },
         orderBy: { createdAt: "desc" },
         take: PER_GROUP,
+      }),
+      this.db.milestone.findMany({
+        where: { OR: [{ title: { contains: kw } }, { note: { contains: kw } }] },
+        orderBy: { id: "desc" },
+        take: PER_GROUP,
+        include: { project: { select: { name: true } } },
       }),
       this.db.goal.findMany({
         where: { OR: [{ title: { contains: kw } }, { why: { contains: kw } }] },
@@ -171,7 +177,19 @@ export class SearchController {
         id: p.id,
         title: p.name,
         subtitle: p.nextAction ? `下一步：${p.nextAction}` : clip(p.note),
-        route: "/projects",
+        route: `/projects/${p.id}`,
+      })),
+    );
+    push(
+      "milestones",
+      "里程碑",
+      milestones.map((m) => ({
+        type: "milestones",
+        label: "里程碑",
+        id: m.id,
+        title: m.title,
+        subtitle: `属于「${m.project.name}」`,
+        route: `/projects/${m.projectId}`,
       })),
     );
     push(

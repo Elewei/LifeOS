@@ -12,6 +12,7 @@ export function Panel({
   count,
   more,
   onMore,
+  extra,
   children,
   className = "",
   bodyClassName = "",
@@ -21,8 +22,10 @@ export function Panel({
   no?: string;
   title: string;
   count?: ReactNode;
+  /** 头部右侧的控件（视图切换等），排在计数之后 */
   more?: string;
   onMore?: () => void;
+  extra?: ReactNode;
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
@@ -39,6 +42,7 @@ export function Panel({
         {no && <span className="panel-no">{no}</span>}
         <h2 className="panel-title">{title}</h2>
         {count != null && <span className="panel-count">{count}</span>}
+        {extra && <span className={`panel-extra ${count == null ? "is-solo" : ""}`.trim()}>{extra}</span>}
         {more && (
           <button type="button" className="panel-more" onClick={onMore}>
             {more} <span className="more-arrow">»</span>

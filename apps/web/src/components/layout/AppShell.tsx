@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SideNav, PREFETCH_ROUTES } from "./SideNav";
 import { TopBar } from "./TopBar";
@@ -8,6 +8,7 @@ import { ROUTE_TITLES } from "./nav-config";
 import { Topography } from "./Topography";
 import { PageSkeleton } from "../ui";
 import { api } from "../../lib/api";
+import type { BackupSetting } from "../../lib/types";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { useTheme } from "../../hooks/useTheme";
 import { prefetchPageCode, warmupPageCode } from "../../pages/routes";
@@ -18,7 +19,9 @@ const CommandPalette = lazy(() => import("../CommandPalette").then((m) => ({ def
 const MobileNav = lazy(() => import("./MobileNav").then((m) => ({ default: m.MobileNav })));
 
 /** 列表型页面的骨架用行，卡片型用卡片（切换时的占位形状尽量贴近真实内容） */
-const ROW_SHAPED = new Set(["/tasks", "/notes", "/leads", "/renewals", "/contacts", "/backup", "/project"]);
+const ROW_SHAPED = new Set(["/tasks", "/notes", "/leads", "/renewals", "/contacts", "/backup"]);
+/** 项目档案是卡片，点进去的工作区是行：按完整路径区分 */
+const ROW_SHAPED_PATH = /^\/projects\/\d+/;
 
 /**
  * 路由就绪探针：放在 Suspense 内部 —— 目标页的懒加载代码解析完成、
@@ -53,6 +56,23 @@ export function AppShell() {
   /** 已就绪（代码已提交）的路由；初始为空串，所以首次进入懒加载页面时进度条会立刻出现 */
   const [committedPath, setCommittedPath] = useState("");
   const onRouteReady = useCallback((path: string) => setCommittedPath(path), []);
+
+  // 状态条上的备份状态读真实设置：没开就写没开，不再写死一句 OK
+  const backup = useQuery({
+    queryKey: ["backup-setting"],
+    queryFn: () => api.get<BackupSetting>("/backup/setting"),
+    staleTime: 60_000,
+  });
+  const bs = backup.data;
+  const backupStatus = !bs
+    ? { text: "…", warn: false }
+    : !bs.dir || !bs.enabled
+      ? { text: "未开启", warn: true }
+      : bs.lastError
+        ? { text: "出错", warn: true }
+        : bs.lastRunAt
+          ? { text: `${new Date(bs.lastRunAt).toTimeString().slice(0, 5)} OK`, warn: false }
+          : { text: "待运行", warn: false };
   const routeLoading = committedPath !== location.pathname;
 
   const current = `/${location.pathname.split("/")[1] ?? ""}`.replace(/\/+$/, "") || "/";
@@ -159,7 +179,11 @@ export function AppShell() {
             {/* key 随路由变化：切换页面时重播入场动效 */}
             <div key={location.pathname} className="view-enter">
               {/* 懒加载页面加载期间显示同构骨架，避免空白 */}
-              <Suspense fallback={<PageSkeleton shape={ROW_SHAPED.has(current) ? "rows" : "cards"} />}>
+              <Suspense
+                fallback={
+                  <PageSkeleton shape={ROW_SHAPED.has(current) || ROW_SHAPED_PATH.test(location.pathname) ? "rows" : "cards"} />
+                }
+              >
                 <Outlet />
                 <RouteReady onReady={onRouteReady} />
               </Suspense>
@@ -172,7 +196,10 @@ export function AppShell() {
               DB <b>dev.db</b> · 15 表
             </span>
             <span className="hide-sm">
-              BACKUP <b>03:00 OK</b>
+              BACKUP{" "}
+              <b className={backupStatus.warn ? "is-warn" : undefined} title={bs?.dir ? `目录 ${bs.dir}` : "还没配置备份目录"}>
+                {backupStatus.text}
+              </b>
             </span>
             <span className="sp">⌘K 检索 · 单用户免登录</span>
           </footer>

@@ -6,6 +6,9 @@ export interface ProjectRef {
   name: string;
 }
 
+/** 任务阶段：doneAt 为空时才有意义（已完成的任务不看 stage） */
+export type TaskStage = "todo" | "doing";
+
 export interface Task {
   id: number;
   title: string;
@@ -14,7 +17,17 @@ export interface Task {
   tag?: string | null;
   dueDay?: string | null;
   projectId?: number | null;
-  project?: ProjectRef | null;
+  /** 挂了上级任务时，项目与里程碑继承自父任务 */
+  project?: (ProjectRef & { status?: ProjectStatus }) | null;
+  milestoneId?: number | null;
+  milestone?: { id: number; title: string } | null;
+  /** 上级任务；为空即顶层任务 */
+  parentId?: number | null;
+  parent?: { id: number; title: string } | null;
+  stage?: TaskStage;
+  /** 子任务计数（列表接口附带） */
+  subTotal?: number;
+  subDone?: number;
   doneAt?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -258,10 +271,44 @@ export interface Project {
   dueDay: string | null;
   entryUrl: string | null;
   note: string | null;
-  openTaskCount: number;
+  /** 任务进度：项目下全部任务（含子任务）的完成占比 */
+  taskTotal: number;
+  taskDone: number;
+  taskOpen: number;
+  /** 未完成且 stage=doing */
+  doingCount: number;
+  /** 0–100；没有任务时为 0 */
+  progress: number;
+  milestoneTotal: number;
+  milestoneDone: number;
+  openTaskCount?: number;
   incomeYuan: number;
   expenseYuan: number;
   profitYuan: number;
+}
+
+/** 里程碑（项目内的阶段）：进度 = 其下任务（含子任务）完成占比 */
+export interface Milestone {
+  id: number;
+  projectId: number;
+  title: string;
+  dueDay: string | null;
+  note: string | null;
+  sortOrder: number;
+  doneAt: string | null;
+  taskTotal: number;
+  taskDone: number;
+  taskOpen: number;
+  percent: number;
+}
+
+/** GET /projects/:id 响应：项目工作区所需的全部数据 */
+export interface ProjectDetail {
+  project: Project;
+  milestones: Milestone[];
+  /** 项目下全部任务（顶层 + 子任务），前端据此组树 / 看板 */
+  tasks: Task[];
+  entries: LedgerEntry[];
 }
 
 export interface Note {
@@ -316,13 +363,6 @@ export interface BackupSetting {
   lastRunAt?: string | null;
   lastError?: string | null;
   lastFilePath?: string | null;
-}
-
-/** GET /projects/:id 响应 */
-export interface ProjectDetail {
-  project: Project;
-  tasks: Task[];
-  entries: LedgerEntry[];
 }
 
 /** 联系人（人际关系） */

@@ -16,6 +16,7 @@ const TABLES = [
   "goals",
   "notes",
   "projects",
+  "milestones",
   "renewals",
   "leads",
   "monitorItems",
@@ -38,6 +39,7 @@ const RestoreDto = z.object({
     goals: z.array(z.record(z.unknown())).default([]),
     notes: z.array(z.record(z.unknown())).default([]),
     projects: z.array(z.record(z.unknown())).default([]),
+    milestones: z.array(z.record(z.unknown())).default([]), // v3 起新增；旧备份文件没有这一项
     renewals: z.array(z.record(z.unknown())).default([]),
     leads: z.array(z.record(z.unknown())).default([]),
     monitorItems: z.array(z.record(z.unknown())).default([]),
@@ -59,6 +61,30 @@ const SettingDto = z.object({
 /** 定时自动备份：每 30 分钟看一眼，当天只跑一次 */
 const TICK_MS = 30 * 60 * 1000;
 
+/**
+ * 恢复任务时的入库顺序：子任务的 parentId 是外键，父任务必须先入库。
+ * 按依赖关系重排（父在子前）；父任务不在本批数据里的（合并恢复时库里已有）原样处理。
+ */
+function tasksParentsFirst(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  const byId = new Map<unknown, Record<string, unknown>>();
+  for (const r of rows) if (r.id !== undefined && r.id !== null) byId.set(r.id, r);
+  const out: Record<string, unknown>[] = [];
+  const placed = new Set<unknown>();
+  const visiting = new Set<unknown>();
+  const visit = (r: Record<string, unknown>) => {
+    const id = r.id;
+    if (placed.has(id) || visiting.has(id)) return;
+    visiting.add(id);
+    const parent = byId.get(r.parentId as unknown);
+    if (parent) visit(parent);
+    visiting.delete(id);
+    placed.add(id);
+    out.push(r);
+  };
+  for (const r of rows) visit(r);
+  return out;
+}
+
 @Injectable()
 export class BackupService {
   private readonly logger = new Logger(BackupService.name);
@@ -77,6 +103,7 @@ export class BackupService {
       goals: await this.db.goal.findMany(),
       notes: await this.db.note.findMany(),
       projects: await this.db.project.findMany(),
+      milestones: await this.db.milestone.findMany(),
       renewals: await this.db.renewal.findMany(),
       leads: await this.db.lead.findMany(),
       monitorItems: await this.db.monitorItem.findMany(),
@@ -88,7 +115,7 @@ export class BackupService {
       contactInteractions: await this.db.contactInteraction.findMany(),
     };
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       app: "LifeOS",
       tables: TABLES,
@@ -217,6 +244,33 @@ export class BackupController {
     const { mode, data } = body;
     let inserted = 0;
 
+    // 各表里指向其它表的外键。恢复时逐个核对，指向"本批数据和现有库里都没有"的记录就置空
+    type RefModel = { findUnique(args: { where: { id: number }; select: { id: true } }): Promise<{ id: number } | null> };
+    const ref: Record<string, RefModel> = {
+      projectId: this.db.project,
+      milestoneId: this.db.milestone,
+      parentId: this.db.task,
+      habitId: this.db.habit,
+      contactId: this.db.contact,
+      itemId: this.db.monitorItem,
+    };
+    /**
+     * 引用完整性：只备份了一部分数据、或备份之后上级 / 项目已被删除时，行里的外键可能悬空。
+     * 把悬空引用置空后照常恢复这条记录，而不是让整次恢复被外键约束打断。
+     */
+    const dropDangling = async (row: Record<string, unknown>, fields: string[]): Promise<Record<string, unknown>> => {
+      let out = row;
+      for (const f of fields) {
+        const id = row[f];
+        const model = ref[f];
+        if (id == null || !model) continue;
+        if (await model.findUnique({ where: { id: id as number }, select: { id: true } })) continue;
+        if (out === row) out = { ...row };
+        out[f] = null;
+      }
+      return out;
+    };
+
     if (mode === "replace") {
       // 外键顺序：先删带关联的
       await this.db.$transaction([
@@ -226,6 +280,7 @@ export class BackupController {
         this.db.habit.deleteMany(),
         this.db.ledgerEntry.deleteMany(),
         this.db.task.deleteMany(),
+        this.db.milestone.deleteMany(),
         this.db.project.deleteMany(),
         this.db.diaryEntry.deleteMany(),
         this.db.goal.deleteMany(),
@@ -240,30 +295,37 @@ export class BackupController {
       ]);
     }
 
-    // 顺序：projects / habits 先于依赖它们的 task、ledger、lead
+    // 顺序：projects / milestones / habits 先于依赖它们的 task、ledger、lead
     for (const row of data.projects) {
       if (mode === "merge" && (await this.db.project.findUnique({ where: { id: row.id as number } }))) continue;
       await this.db.project.create({ data: row as never });
       inserted++;
     }
+    for (const row of data.milestones) {
+      if (mode === "merge" && (await this.db.milestone.findUnique({ where: { id: row.id as number } }))) continue;
+      await this.db.milestone.create({ data: (await dropDangling(row, ["projectId"])) as never });
+      inserted++;
+    }
+    // 习惯先于打卡记录（打卡记录带 habitId 外键）
     for (const row of data.habits) {
       if (mode === "merge" && (await this.db.habit.findUnique({ where: { id: row.id as number } }))) continue;
       await this.db.habit.create({ data: row as never });
       inserted++;
     }
-    for (const row of data.tasks) {
+    // 任务先重排成"父在子前"，子任务的 parentId 外键才不会落空
+    for (const row of tasksParentsFirst(data.tasks)) {
       if (mode === "merge" && (await this.db.task.findUnique({ where: { id: row.id as number } }))) continue;
-      await this.db.task.create({ data: row as never });
+      await this.db.task.create({ data: (await dropDangling(row, ["parentId", "projectId", "milestoneId"])) as never });
       inserted++;
     }
     for (const row of data.habitChecks) {
       if (mode === "merge" && (await this.db.habitCheck.findFirst({ where: { habitId: row.habitId as number, day: row.day as string } }))) continue;
-      await this.db.habitCheck.create({ data: row as never });
+      await this.db.habitCheck.create({ data: (await dropDangling(row, ["habitId"])) as never });
       inserted++;
     }
     for (const row of data.ledgerEntries) {
       if (mode === "merge" && (await this.db.ledgerEntry.findUnique({ where: { id: row.id as number } }))) continue;
-      await this.db.ledgerEntry.create({ data: row as never });
+      await this.db.ledgerEntry.create({ data: (await dropDangling(row, ["projectId"])) as never });
       inserted++;
     }
     for (const row of data.diaryEntries) {
@@ -288,7 +350,7 @@ export class BackupController {
     }
     for (const row of data.leads) {
       if (mode === "merge" && (await this.db.lead.findUnique({ where: { id: row.id as number } }))) continue;
-      await this.db.lead.create({ data: row as never });
+      await this.db.lead.create({ data: (await dropDangling(row, ["projectId"])) as never });
       inserted++;
     }
     for (const row of data.monitorItems) {
@@ -298,7 +360,7 @@ export class BackupController {
     }
     for (const row of data.monitorSamples) {
       if (mode === "merge" && (await this.db.monitorSample.findUnique({ where: { id: row.id as number } }))) continue;
-      await this.db.monitorSample.create({ data: row as never });
+      await this.db.monitorSample.create({ data: (await dropDangling(row, ["itemId"])) as never });
       inserted++;
     }
     for (const row of data.reflections) {
@@ -324,7 +386,7 @@ export class BackupController {
     }
     for (const row of data.contactInteractions) {
       if (mode === "merge" && (await this.db.contactInteraction.findUnique({ where: { id: row.id as number } }))) continue;
-      await this.db.contactInteraction.create({ data: row as never });
+      await this.db.contactInteraction.create({ data: (await dropDangling(row, ["contactId"])) as never });
       inserted++;
     }
 

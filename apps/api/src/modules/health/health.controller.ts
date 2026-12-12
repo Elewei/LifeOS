@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Put, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { EXERCISE_KINDS } from "@lifeos/shared";
 import { ZodPipe } from "../../common/zod.pipe";
@@ -56,5 +56,11 @@ export class HealthController {
   @Put(":day")
   async upsert(@Param("day") day: string, @Body(new ZodPipe(UpsertDto)) dto: z.infer<typeof UpsertDto>) {
     return this.health.upsert(day, dto);
+  }
+
+  /** 删除某天的记录 */
+  @Delete(":day")
+  async remove(@Param("day") day: string) {
+    return this.health.remove(day);
   }
 }

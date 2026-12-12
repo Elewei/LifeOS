@@ -53,6 +53,13 @@ export class HealthService {
     return { ...row, weightKg: gramsToKg(row.weightGrams) };
   }
 
+  /** 删除某天的记录（没有记录也算成功） */
+  async remove(day: string) {
+    if (!DAY_RE.test(day)) throw new NotFoundException(`日期格式应为 YYYY-MM-DD`);
+    const res = await this.db.healthLog.deleteMany({ where: { day } });
+    return { ok: true, deleted: res.count };
+  }
+
   /** 数据源配置（单行，没有则建默认行） */
   async source() {
     const current = await this.db.healthSource.findFirst();

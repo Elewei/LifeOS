@@ -19,6 +19,7 @@ export const PAGE_LOADERS: Record<string, () => Promise<{ default: ComponentType
   "/monitors": () => import("./Monitors").then((m) => ({ default: m.MonitorsPage })),
   "/goals": () => import("./Goals").then((m) => ({ default: m.GoalsPage })),
   "/projects": () => import("./Projects").then((m) => ({ default: m.ProjectsPage })),
+  "/projects/:id": () => import("./ProjectDetail").then((m) => ({ default: m.ProjectDetailPage })),
   "/notes": () => import("./Notes").then((m) => ({ default: m.NotesPage })),
   "/renewals": () => import("./Renewals").then((m) => ({ default: m.RenewalsPage })),
   "/leads": () => import("./Leads").then((m) => ({ default: m.LeadsPage })),

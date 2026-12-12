@@ -1,6 +1,6 @@
 import { Global, Module } from "@nestjs/common";
-import { ProjectsController } from "./projects.controller";
+import { MilestonesController, ProjectsController } from "./projects.controller";
 
 @Global()
-@Module({ controllers: [ProjectsController] })
+@Module({ controllers: [ProjectsController, MilestonesController] })
 export class ProjectsModule {}
