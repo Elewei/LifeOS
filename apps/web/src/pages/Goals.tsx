@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, DatePicker, Dropdown, Form, Input, InputNumber, Modal } from "antd";
+import { App, DatePicker, Dropdown, Form, Input, InputNumber, Modal, Popconfirm } from "antd";
 import { CheckOutlined, DeleteOutlined, EditOutlined, MoreOutlined, PauseOutlined, RollbackOutlined } from "@ant-design/icons";
 import { GOAL_STATUSES, GOAL_STATUS_LABEL, type GoalStatus } from "@lifeos/shared";
 import dayjs from "dayjs";
@@ -26,7 +26,7 @@ const STAGE_CHIP: Record<GoalStatus, { tone: "yellow" | "green" | "default"; lab
 };
 
 export function GoalsPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const qc = useQueryClient();
   const [stageFilter, setStageFilter] = useState<"all" | GoalStatus>("all");
   const [editing, setEditing] = useState<Goal | null>(null);
@@ -76,6 +76,16 @@ export function GoalsPage() {
       void message.success("已删除");
     },
   });
+  /** 菜单里的删除也走确认，避免手滑 */
+  const confirmRemove = (g: Goal) =>
+    modal.confirm({
+      title: `删除目标「${g.title}」？`,
+      content: "进度记录会一并删除，无法恢复。",
+      okText: "删除",
+      cancelText: "取消",
+      okButtonProps: { danger: true },
+      onOk: () => removeGoal.mutateAsync(g.id).then(() => undefined),
+    });
 
   const openEditor = (goal: Goal | null) => {
     if (goal) {
@@ -179,12 +189,23 @@ export function GoalsPage() {
                         if (key === "done") updateGoal.mutate({ id: g.id, body: { stage: "done" } });
                         if (key === "reactivate") updateGoal.mutate({ id: g.id, body: { stage: "active" } });
                         if (key === "archive") updateGoal.mutate({ id: g.id, body: { stage: "archived" } });
-                        if (key === "delete") removeGoal.mutate(g.id);
+                        if (key === "delete") confirmRemove(g);
                       },
                     }}
                   >
                     <Button variant="icon" ariaLabel="更多操作" icon={<MoreOutlined />} />
                   </Dropdown>
+                  {/* 删除直接摆在卡片上：藏在菜单最底下等于没有 */}
+                  <Popconfirm
+                    title="删除这个目标？"
+                    description="进度记录会一并删除，无法恢复。"
+                    okText="删除"
+                    cancelText="取消"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => removeGoal.mutate(g.id)}
+                  >
+                    <Button variant="icon" ariaLabel="删除目标" className="is-danger" icon={<DeleteOutlined />} />
+                  </Popconfirm>
                 </div>
 
                 <div style={{ marginTop: 14 }}>
@@ -208,7 +229,7 @@ export function GoalsPage() {
                   </span>
                   {g.stage === "active" && (
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
-                      <Button variant="ghost" onClick={() => bumpGoal.mutate({ id: g.id, delta: 1 })}>+1</Button>
+                      <Button size="sm" onClick={() => bumpGoal.mutate({ id: g.id, delta: 1 })}>+1</Button>
                       <InputNumber
                         size="small"
                         value={delta || undefined}
@@ -216,7 +237,7 @@ export function GoalsPage() {
                         onChange={(v) => setBumpDraft((d) => ({ ...d, [g.id]: v ?? 0 }))}
                         style={{ width: 64 }}
                       />
-                      <Button variant="ghost" disabled={!delta} onClick={() => bumpGoal.mutate({ id: g.id, delta: delta || 0 })}>
+                      <Button size="sm" disabled={!delta} onClick={() => bumpGoal.mutate({ id: g.id, delta: delta || 0 })}>
                         推进
                       </Button>
                     </div>

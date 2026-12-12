@@ -310,9 +310,12 @@ export const Button = forwardRef<
     type?: "button" | "submit";
     className?: string;
     ariaLabel?: string;
+    title?: string;
+    /** 紧凑尺寸：列表行内的内联操作 */
+    size?: "sm";
   }
 >(function Button(
-  { children, onClick, variant = "ghost", icon, disabled, type = "button", className = "", ariaLabel },
+  { children, onClick, variant = "ghost", icon, disabled, type = "button", className = "", ariaLabel, title, size },
   ref,
 ) {
   return (
@@ -322,7 +325,8 @@ export const Button = forwardRef<
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`btn btn--${variant} ${className}`.trim()}
+      title={title}
+      className={`btn btn--${variant} ${size === "sm" ? "btn--sm" : ""} ${className}`.trim()}
     >
       {variant === "primary" && <span className="btn-ic">{icon ?? "+"}</span>}
       {variant !== "primary" && icon}

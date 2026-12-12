@@ -857,6 +857,16 @@
   color: var(--red);
   border-color: var(--red-line);
 }
+/* 紧凑型：列表行内的内联操作（+1 / 推进 / 展开），不撑高所在行 */
+.btn--sm {
+  padding: 3px 10px;
+  font-size: var(--fs-sm);
+}
+.btn--sm.btn--icon {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+}
 
 /* ══════════ 输入：直角细框 ══════════ */
 .input,
@@ -872,6 +882,20 @@
   transition:
     border-color var(--t-fast) var(--ease),
     background var(--t-fast) var(--ease);
+}
+/* 行内数字输入（±N）：等宽字体、居中、定宽，与 .btn--sm 等高 */
+.input--num {
+  width: 62px;
+  padding: 3px 6px;
+  text-align: center;
+  font-family: var(--f-mono);
+  font-size: var(--fs-sm);
+  appearance: textfield;
+}
+.input--num::-webkit-outer-spin-button,
+.input--num::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
 }
 .input:focus,
 .textarea:focus {

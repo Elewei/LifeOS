@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { App } from "antd";
 import { useNavigate } from "react-router-dom";
 import { localDay } from "@lifeos/shared";
 import { api } from "../lib/api";
 import { money, yuan } from "../lib/format";
-import type { OverviewToday } from "../lib/types";
+import type { Goal, OverviewToday } from "../lib/types";
 import {
   Bar,
   Check,
@@ -19,6 +21,7 @@ import {
   Row,
   SegBar,
   segFilled,
+  Button,
 } from "../components/ui";
 import { useStagger } from "../components/motion/Reveal";
 
@@ -41,6 +44,7 @@ function greeting(): string {
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 export function TodayPage() {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -56,6 +60,40 @@ export function TodayPage() {
   const toggleHabit = useMutation({
     mutationFn: (id: number) => api.post(`/habits/${id}/checks`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["overview"] }),
+  });
+
+  /** 目标行内 ±N 推进的草稿（按目标 id 存） */
+  const [goalDelta, setGoalDelta] = useState<Record<number, string>>({});
+
+  // 目标推进：乐观更新。接口 2ms 就回，但先改本地缓存可以让进度条当场动起来。
+  const bumpGoal = useMutation({
+    mutationFn: ({ id, delta }: { id: number; delta: number }) => api.post<Goal>(`/goals/${id}/bump`, { delta }),
+    onMutate: async ({ id, delta }) => {
+      await qc.cancelQueries({ queryKey: ["overview"] });
+      const prev = qc.getQueryData<OverviewToday>(["overview"]);
+      qc.setQueryData<OverviewToday>(["overview"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          goals: old.goals.map((g) => {
+            if (g.id !== id) return g;
+            const current = Math.max(0, Math.min(g.target, g.current + delta));
+            return { ...g, current, percent: Math.min(100, Math.round((current / g.target) * 100)) };
+          }),
+        };
+      });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["overview"], ctx.prev);
+    },
+    onSuccess: (g: Goal) => {
+      if (g.stage === "done") void message.success(`目标达成：${g.title}`);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries({ queryKey: ["goals"] });
+    },
   });
 
   const taskList = useStagger<HTMLDivElement>();
@@ -229,61 +267,114 @@ export function TodayPage() {
             {data.habits.items.length === 0 ? (
               <EmptyState code="NO HABITS">还没有习惯，去建立第一个吧</EmptyState>
             ) : (
-              <div ref={habitList.ref} className={`card-grid-3 ${habitList.className}`} style={{ marginTop: 0 }}>
-                {data.habits.items.map((h) => (
-                  <div
-                    key={h.id}
-                    className={`tile ${h.checkedToday ? "is-ok" : ""}`}
-                    onClick={() => toggleHabit.mutate(h.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && toggleHabit.mutate(h.id)}
-                  >
-                    <div className="tile-top">
-                      <span className="tile-emoji">{h.emoji}</span>
-                      <span className="tile-name">{h.name}</span>
+              // 容器封顶两行再多露一截：习惯再多也只在内部滚动，不把整页越撑越长
+              <div className="tile-scroll">
+                <div ref={habitList.ref} className={`card-grid-3 ${habitList.className}`}>
+                  {data.habits.items.map((h) => (
+                    <div
+                      key={h.id}
+                      className={`tile ${h.checkedToday ? "is-ok" : ""}`}
+                      onClick={() => toggleHabit.mutate(h.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && toggleHabit.mutate(h.id)}
+                    >
+                      <div className="tile-top">
+                        <span className="tile-emoji">{h.emoji}</span>
+                        <span className="tile-name">{h.name}</span>
+                      </div>
+                      <div className="tile-stat">
+                        <b>{h.checkedToday ? "✓" : "—"}</b>
+                        <span>{h.checkedToday ? "已完成" : "今日待打卡"}</span>
+                      </div>
+                      <div style={{ marginTop: 8 }}>
+                        <Bar value={h.checkedToday ? 1 : 0} />
+                      </div>
+                      {h.checkedToday && <span className="tile-flag">DONE</span>}
                     </div>
-                    <div className="tile-stat">
-                      <b>{h.checkedToday ? "✓" : "—"}</b>
-                      <span>{h.checkedToday ? "已完成" : "今日待打卡"}</span>
-                    </div>
-                    <div style={{ marginTop: 8 }}>
-                      <Bar value={h.checkedToday ? 1 : 0} />
-                    </div>
-                    {h.checkedToday && <span className="tile-flag">DONE</span>}
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </Panel>
 
-          <Panel no="03" title="目标进度" count={`${data.goals.length} ACTIVE`} more="全部" onMore={() => navigate("/goals")}>
+          <Panel
+            no="03"
+            title="目标进度"
+            count={data.goals.length > 4 ? `显示 4 / ${data.goals.length}` : `${data.goals.length} ACTIVE`}
+            more="全部"
+            onMore={() => navigate("/goals")}
+          >
             {data.goals.length === 0 ? (
               <EmptyState code="NO GOALS">还没有进行中的目标</EmptyState>
             ) : (
               <div>
-                {data.goals.slice(0, 4).map((g) => (
-                  <div key={g.id} style={{ padding: "12px 14px", borderBottom: "1px solid var(--line)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-                      <span className="row-title" style={{ flex: 1 }}>
-                        {g.title}
-                        <em
-                          className="mono"
-                          style={{ fontStyle: "normal", fontSize: "var(--fs-xs)", color: "var(--text-3)", marginLeft: 7 }}
+                {data.goals.slice(0, 4).map((g) => {
+                  const draft = goalDelta[g.id];
+                  const delta = Number(draft);
+                  return (
+                    <div key={g.id} style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+                        <span className="row-title" style={{ flex: 1, minWidth: 0 }}>
+                          {g.title}
+                          <em
+                            className="mono"
+                            style={{ fontStyle: "normal", fontSize: "var(--fs-xs)", color: "var(--text-3)", marginLeft: 7 }}
+                          >
+                            {g.current}/{g.target}
+                            {g.unit ?? ""}
+                          </em>
+                        </span>
+                        {/* 行内推进：+1 一步，±N 自定义增量 */}
+                        <span
+                          className="row-actions"
+                          style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {g.current}/{g.target}
-                          {g.unit ?? ""}
-                        </em>
-                      </span>
-                      <span className="mono" style={{ color: "var(--yellow-ink)", flexShrink: 0 }}>
-                        {g.percent}%
-                      </span>
+                          <Button
+                            size="sm"
+                            ariaLabel={`${g.title} +1`}
+                            disabled={g.percent >= 100}
+                            onClick={() => bumpGoal.mutate({ id: g.id, delta: 1 })}
+                          >
+                            +1
+                          </Button>
+                          <input
+                            className="input input--num"
+                            type="number"
+                            placeholder="±N"
+                            aria-label={`${g.title} 自定义增量`}
+                            value={draft ?? ""}
+                            onChange={(e) => setGoalDelta((d) => ({ ...d, [g.id]: e.target.value }))}
+                            onKeyDown={(e) => {
+                              if (e.key !== "Enter" || !Number.isFinite(delta) || delta === 0) return;
+                              bumpGoal.mutate({ id: g.id, delta });
+                              setGoalDelta((d) => ({ ...d, [g.id]: "" }));
+                            }}
+                          />
+                          <Button
+                            size="sm"
+                            disabled={!Number.isFinite(delta) || delta === 0}
+                            onClick={() => {
+                              bumpGoal.mutate({ id: g.id, delta });
+                              setGoalDelta((d) => ({ ...d, [g.id]: "" }));
+                            }}
+                          >
+                            推进
+                          </Button>
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 7 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <SegBar filled={segFilled(g.percent)} />
+                        </div>
+                        <span className="mono" style={{ color: "var(--yellow-ink)", width: 38, textAlign: "right", flexShrink: 0 }}>
+                          {g.percent}%
+                        </span>
+                      </div>
                     </div>
-                    <div style={{ marginTop: 7 }}>
-                      <SegBar filled={segFilled(g.percent)} />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Panel>
@@ -372,7 +463,12 @@ export function TodayPage() {
             ) : (
               <div>
                 {data.lifeos.projects.slice(0, 4).map((p) => (
-                  <Row key={p.id} title={p.name} sub={p.nextAction ?? "还没写下下一步"} />
+                  <Row
+                    key={p.id}
+                    title={p.name}
+                    sub={p.nextAction ?? "还没写下下一步"}
+                    onClick={() => navigate(`/projects/${p.id}`)}
+                  />
                 ))}
               </div>
             )}

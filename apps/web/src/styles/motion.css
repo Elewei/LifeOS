@@ -4,13 +4,14 @@
  */
 
 /* ══════════ 入场：模块折叠展开 ══════════ */
+/* 入场统一用 --t-base（240ms）：本地接口 2ms 就回，入场再长就只剩"等动画" */
 .reveal {
   opacity: 0;
   transform: translateY(14px) scaleY(0.96);
   transform-origin: top center;
   transition:
-    opacity var(--t-reveal) var(--ease),
-    transform var(--t-reveal) var(--ease);
+    opacity var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease);
   transition-delay: var(--delay, 0ms);
 }
 .reveal.is-in {
@@ -27,43 +28,32 @@
 }
 
 /* ══════════ 依次延迟入场 ══════════ */
+/* 逐项延迟每项 +35ms，第 6 项起封顶 180ms：列表再长，最后一项也不会晚太久 */
 .stagger > * {
   opacity: 0;
   transform: translateX(-10px);
   transition:
-    opacity var(--t-base) var(--ease),
-    transform var(--t-base) var(--ease);
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
 }
 .stagger.is-in > * {
   opacity: 1;
   transform: none;
 }
 .stagger.is-in > *:nth-child(1) {
-  transition-delay: 40ms;
+  transition-delay: 30ms;
 }
 .stagger.is-in > *:nth-child(2) {
-  transition-delay: 90ms;
+  transition-delay: 65ms;
 }
 .stagger.is-in > *:nth-child(3) {
-  transition-delay: 140ms;
+  transition-delay: 100ms;
 }
 .stagger.is-in > *:nth-child(4) {
-  transition-delay: 190ms;
+  transition-delay: 135ms;
 }
-.stagger.is-in > *:nth-child(5) {
-  transition-delay: 240ms;
-}
-.stagger.is-in > *:nth-child(6) {
-  transition-delay: 290ms;
-}
-.stagger.is-in > *:nth-child(7) {
-  transition-delay: 340ms;
-}
-.stagger.is-in > *:nth-child(8) {
-  transition-delay: 390ms;
-}
-.stagger.is-in > *:nth-child(n + 9) {
-  transition-delay: 440ms;
+.stagger.is-in > *:nth-child(n + 5) {
+  transition-delay: 180ms;
 }
 
 /* 进度条从 0 展开（配合 .bar-fill 的 --w） */
@@ -97,7 +87,7 @@
 
 /* 面板切换：旧内容淡出，新内容折叠展开 */
 .view-enter {
-  animation: view-enter var(--t-reveal) var(--ease);
+  animation: view-enter var(--t-base) var(--ease);
 }
 @keyframes view-enter {
   0% {
