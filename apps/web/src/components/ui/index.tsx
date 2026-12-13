@@ -157,7 +157,7 @@ export function Sparkline({ points, tone = "muted" }: { points: number[]; tone?:
   const stroke = tone === "yellow" ? "var(--yellow)" : tone === "orange" ? "var(--orange)" : "var(--text-3)";
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} fill="none" aria-hidden="true">
-      <polyline points={pts} stroke={stroke} strokeWidth="1.2" />
+      <polyline className="chart-line" pathLength={1} points={pts} stroke={stroke} strokeWidth="1.2" />
     </svg>
   );
 }

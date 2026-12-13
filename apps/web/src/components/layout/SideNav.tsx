@@ -115,19 +115,19 @@ export function SideNav({
   return (
     <>
       <div className="side-brand">
-        <div className="row">
-          <Logo size={32} />
+        <div className="side-lockup">
+          <Logo size={38} />
           <div className="side-name">
             <span>LIFE</span>
             <span>OS</span>
           </div>
+          <span className="side-sub">PERSONAL<br />TERMINAL</span>
         </div>
-        <div className="side-sub">PERSONAL TERMINAL</div>
       </div>
 
       <button type="button" className="side-search" onClick={onSearch}>
         <span>&gt;_</span>
-        <span>检索</span>
+        <span>搜索与命令</span>
         <kbd>⌘K</kbd>
       </button>
 
@@ -160,7 +160,6 @@ export function SideNav({
                 {m.icon}
                 <span className="nav-mod-label">{m.label}</span>
                 <span className="nav-mod-en">{m.en}</span>
-                <span className="nav-mod-cnt">{m.items.length}</span>
                 <span className="nav-mod-arrow" aria-hidden="true">
                   ▾
                 </span>
@@ -192,7 +191,7 @@ export function SideNav({
 
       <div className="side-foot">
         <i className="pulse-dot" />
-        LOCAL · SQLite · 17 表
+        LOCAL · SQLite
       </div>
     </>
   );

@@ -191,7 +191,7 @@ export function ContactsPage() {
 
       {/* 提醒区：近期生日 + 逾期未联系 */}
       {rem && (rem.birthdays.length > 0 || rem.overdue.length > 0) && (
-        <div className="cols" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
+        <div className="cols cols--equal">
           <Panel no="01" title="近期生日" count={rem.birthdays.length}>
             {rem.birthdays.length === 0 ? (
               <EmptyState code="NO BIRTHDAY">未来 14 天没有生日</EmptyState>

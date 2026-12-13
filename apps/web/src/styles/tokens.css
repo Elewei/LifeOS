@@ -18,6 +18,14 @@
  * 动效：统一时长与缓动，直线折线位移，按压回弹与顿挫。
  */
 
+/* @fontsource-variable/oswald 5.3.1，随应用离线加载；汉字由本机中文字体承担。 */
+@font-face {
+  font-family: "Oswald";
+  src: url("/fonts/oswald-latin.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+
 :root {
   /* ───────── 材质层级 ───────── */
   --bg: #16181a;
@@ -111,26 +119,26 @@
   --sp-8: 32px;
 
   /* ───────── 字号层级 ───────── */
-  --fs-micro: 9px; /* 英文微标签、编号 */
-  --fs-xs: 10.5px;
-  --fs-sm: 11.5px;
+  --fs-micro: 10px; /* 英文微标签、编号 */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
   --fs-base: 14px;
   --fs-md: 14px;
   --fs-lg: 15px;
   --fs-xl: 17px;
   --fs-2xl: 22px;
   --fs-kpi: 30px;
-  --fs-title: 31px;
+  --fs-title: clamp(26px, 2.5vw, 36px);
 
   /* 字距：大写标签拉开，正文紧凑 */
   --ls-micro: 0.2em;
   --ls-label: 0.14em;
-  --ls-title: 0.04em;
+  --ls-title: 0.015em;
 
   /* ───────── 字体角色 ───────── */
-  --f-display: "Barlow Condensed", "Noto Sans SC", sans-serif; /* 窄体标题与大写标签 */
-  --f-sans: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; /* 标识符与对齐数值 */
+  --f-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --f-display: "Oswald", var(--f-sans);
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 
   /* ───────── 动效：统一时长与缓动 ───────── */
   --ease: cubic-bezier(0.22, 0.68, 0.32, 1); /* 机械咬合：快起慢收 */
@@ -142,9 +150,11 @@
 
   /* ───────── 布局尺寸 ───────── */
   --side-w: 214px;
-  --side-w-compact: 184px;
-  --top-h: 38px;
-  --status-h: 26px;
+  --side-w-compact: 196px;
+  --top-h: 44px;
+  --status-h: 28px;
+  --gutter: clamp(18px, 2.4vw, 42px);
+  --panel-gap: clamp(14px, 1.2vw, 20px);
 
   /* ───────── 层级 ───────── */
   --z-base: 1;

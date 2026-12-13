@@ -104,10 +104,9 @@ export function getAntdTheme(mode: "dark" | "light" = "dark"): ThemeConfig {
       borderRadiusSM: 0,
       borderRadiusXS: 0,
 
-      fontSize: 13,
-      fontFamily:
-        '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
-      fontFamilyCode: '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace',
+      fontSize: 14,
+      fontFamily: "var(--f-sans)",
+      fontFamilyCode: "var(--f-mono)",
 
       colorBgLayout: p.bgLayout,
       colorBgContainer: p.bgContainer,

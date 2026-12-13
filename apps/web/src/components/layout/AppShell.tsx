@@ -40,7 +40,7 @@ function RouteReady({ onReady }: { onReady: (path: string) => void }) {
  *   ≥1024  侧栏常驻
  *   <1024  侧栏收进抽屉，顶栏出现汉堡按钮
  *
- * 全局能力：⌘K 命令面板、底层技术纹理、光标追光、悬停预取与空闲预热。
+ * 全局能力：⌘K 命令面板、底层技术纹理、悬停预取与空闲预热。
  */
 export function AppShell() {
   const navigate = useNavigate();
@@ -100,18 +100,6 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // 光标追光：只写 CSS 变量，不触发 React 重渲染
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const el = document.getElementById("fx-glow");
-      if (!el) return;
-      el.style.setProperty("--mx", `${e.clientX}px`);
-      el.style.setProperty("--my", `${e.clientY}px`);
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
-  }, []);
-
   // 空闲预热：首屏稳定后把其余页面代码拉到本地，之后切页无需现下载
   useEffect(() => {
     const t = setTimeout(warmupPageCode, 1200);
@@ -149,8 +137,6 @@ export function AppShell() {
       {/* 底层技术纹理：≤3 套，低对比，不拦截交互 */}
       <div className="fx-grid" />
       <Topography className="fx-topo" />
-      <div className="fx-scanline" />
-      <div className="fx-glow" id="fx-glow" />
 
       <LoadBar active={routeLoading} />
 
@@ -192,16 +178,13 @@ export function AppShell() {
 
           <footer className="statusbar">
             <span>LOCAL-FIRST</span>
-            <span className="hide-xs">
-              DB <b>dev.db</b> · 15 表
-            </span>
-            <span className="hide-sm">
+            <span>
               BACKUP{" "}
               <b className={backupStatus.warn ? "is-warn" : undefined} title={bs?.dir ? `目录 ${bs.dir}` : "还没配置备份目录"}>
                 {backupStatus.text}
               </b>
             </span>
-            <span className="sp">⌘K 检索 · 单用户免登录</span>
+            <span className="sp">⌘K 搜索与命令 · 单用户免登录</span>
           </footer>
         </div>
       </div>

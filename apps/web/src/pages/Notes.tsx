@@ -180,7 +180,7 @@ export function NotesPage() {
         </span>
       </div>
 
-      <div className="cols" style={{ gridTemplateColumns: "minmax(0, 340px) minmax(0, 1fr)" }}>
+      <div className="cols cols--notes">
         {/* 左：列表 */}
         <Panel no="01" title="笔记" count={`${rows.length} 篇`}>
           {notes.isLoading ? (

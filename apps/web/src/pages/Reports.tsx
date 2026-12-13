@@ -146,7 +146,7 @@ export function ReportsPage() {
             <Kpi no="04" label="新增笔记" value={r.notes.created} delay={165} foot={<span>知识积累</span>} />
           </section>
 
-          <div className="cols" style={{ gridTemplateColumns: "1fr 1fr" }}>
+          <div className="cols cols--equal">
             <Panel no="05" title="健康" count={`记录 ${r.health.loggedDays} 天`}>
               {r.health.loggedDays === 0 ? (
                 <EmptyState code="NO HEALTH LOG">本期还没有健康记录</EmptyState>

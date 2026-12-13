@@ -112,7 +112,8 @@ export function LineChart({
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"
-        style={{ strokeDasharray: 2000, strokeDashoffset: 0, animation: "spark-draw 1.4s var(--ease)" }}
+        pathLength={1}
+        className="chart-line"
       />
 
       {/* 末点 */}
@@ -181,7 +182,8 @@ export function Sparkline({
         strokeWidth="1.8"
         strokeLinejoin="round"
         strokeLinecap="round"
-        style={{ strokeDasharray: 1200, strokeDashoffset: 0, animation: "spark-draw 1.2s var(--ease)" }}
+        pathLength={1}
+        className="chart-line"
       />
     </svg>
   );

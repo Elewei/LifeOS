@@ -20,7 +20,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--f-sans);
-  font-size: 14px;
+  font-size: var(--fs-base);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -114,71 +114,7 @@ label {
   display: block;
   pointer-events: none;
   z-index: 0;
-}
-
-/* 扫描线：缓慢下移，到达底部淡出，不留残留 */
-.fx-scanline {
-  position: fixed;
-  left: 0;
-  right: 0;
-  height: 140px;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    var(--fx-scan) 60%,
-    var(--fx-scan) 96%,
-    transparent
-  );
-  animation: fx-scan 9s linear infinite;
-}
-@keyframes fx-scan {
-  0% {
-    transform: translateY(-160px);
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(100vh);
-    opacity: 0;
-  }
-}
-
-/* 光标追光：局部光影反馈，非永久背景 */
-.fx-glow {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 520px;
-  height: 520px;
-  margin: -260px 0 0 -260px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 0;
-  background: radial-gradient(circle, var(--fx-glow), transparent 62%);
-  transform: translate3d(var(--mx, 50vw), var(--my, 50vh), 0);
-  transition: transform 0.5s var(--ease);
-  will-change: transform;
-}
-
-/* 幽灵字体：巨型轮廓字索引区块，不与真实标题竞争 */
-.ghost-num {
-  position: absolute;
-  font-family: var(--f-display);
-  font-weight: 700;
-  line-height: 1;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--ghost-stroke);
-  pointer-events: none;
-  user-select: none;
-  letter-spacing: -0.02em;
+  opacity: 0.55;
 }
 
 /* 进度 / 状态指示灯 */
@@ -206,6 +142,8 @@ label {
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

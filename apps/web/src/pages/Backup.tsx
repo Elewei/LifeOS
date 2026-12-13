@@ -95,7 +95,7 @@ export function BackupPage() {
     <div>
       <PageHead eyebrow="BACKUP" title="数据备份" desc="本地优先，数据完全在你手里 —— 导出一份就多一份安心" />
 
-      <div className="cols" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
+      <div className="cols cols--equal">
         <Panel no="01" title="手动备份">
           <div className="panel-body-pad">
             <p style={{ fontSize: "var(--fs-base)", color: "var(--text-2)", margin: 0, lineHeight: 1.7 }}>

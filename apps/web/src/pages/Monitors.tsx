@@ -203,7 +203,7 @@ export function MonitorsPage() {
           <EmptyState code="NO MATCH">没有名称包含「{nameQuery}」的监控</EmptyState>
         </div>
       ) : (
-        <div ref={grid.ref} className={`card-grid ${grid.className}`} style={{ gridTemplateColumns: "repeat(auto-fill, minmax(380px, 1fr))" }}>
+        <div ref={grid.ref} className={`card-grid monitor-grid ${grid.className}`}>
           {rows.map((m) => {
             const tone = SIGNAL_TONE[m.advice.signal].tone;
             return (

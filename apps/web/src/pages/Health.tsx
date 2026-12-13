@@ -58,7 +58,7 @@ function DayBars({
   const shown = values.filter((v): v is number => v != null);
   const max = Math.max(...shown, goal ?? 0, 1) * 1.15;
   return (
-    <div>
+    <div className="day-bars">
       <div style={{ position: "relative", display: "flex", height: 112, alignItems: "flex-end", gap: 5 }}>
         {goal != null && (
           <div
@@ -79,6 +79,7 @@ function DayBars({
         {values.map((v, i) => (
           <div key={i} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end" }} title={labels[i]}>
             <div
+              className="chart-column"
               style={{
                 width: "100%",
                 height: v == null ? 2 : `${Math.max(4, (v / max) * 100)}%`,
@@ -90,12 +91,15 @@ function DayBars({
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 5, marginTop: 5 }}>
-        {labels.map((l, i) => (
-          <div key={i} className="mono" style={{ flex: 1, textAlign: "center", fontSize: "var(--fs-micro)", color: "var(--text-4)" }}>
-            {l}
-          </div>
-        ))}
+      <div className="day-labels mono">
+        {labels.map((label, i) => {
+          const split = label.lastIndexOf(".") + 1;
+          return (
+            <span key={i} title={label}>
+              <span>{label.slice(0, split)}</span>{label.slice(split)}
+            </span>
+          );
+        })}
       </div>
     </div>
   );
@@ -373,7 +377,7 @@ export function HealthPage() {
             </Panel>
           </div>
 
-          <div className="cols" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)" }}>
+          <div className="cols cols--detail">
             <Panel
               no="02"
               title="运动 · 本周分钟"

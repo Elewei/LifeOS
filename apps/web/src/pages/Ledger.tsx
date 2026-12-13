@@ -29,6 +29,7 @@ function TrendBars({ trend }: { trend: LedgerSummary["trend"] }) {
         <div key={t.month} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
           <div style={{ display: "flex", height: 96, width: "100%", alignItems: "flex-end", justifyContent: "center", gap: 3 }}>
             <div
+              className="chart-column"
               title={`收入 ${yuan(t.incomeYuan)}`}
               style={{
                 width: 9,
@@ -39,6 +40,7 @@ function TrendBars({ trend }: { trend: LedgerSummary["trend"] }) {
               }}
             />
             <div
+              className="chart-column"
               title={`支出 ${yuan(t.expenseYuan)}`}
               style={{
                 width: 9,
@@ -250,7 +252,7 @@ export function LedgerPage() {
             </Panel>
           </div>
 
-          <div className="cols" style={{ gridTemplateColumns: "1fr 1fr" }}>
+          <div className="cols cols--equal">
             <Panel no="02" title="支出分类" count={`${(s?.byCategory ?? []).length} 类`}>
               {(s?.byCategory ?? []).length === 0 ? (
                 <EmptyState code="NO EXPENSE">本月还没有支出记录</EmptyState>

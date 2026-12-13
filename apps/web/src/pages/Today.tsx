@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { localDay } from "@lifeos/shared";
 import { api } from "../lib/api";
 import { yuan } from "../lib/format";
@@ -41,38 +41,34 @@ function greeting(): string {
   return "晚上好";
 }
 
-const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 
-/** 首屏数据到达前的占位：与真实布局同构（页头 + 4 个指标 + 双栏面板），避免空白与跳动 */
-function TodaySkeleton() {
+/** 与任务月历一致，周一开头。按本地日历推算，跨月和夏令时都不按 24 小时累加。 */
+function TodayHeader({ children }: { children: React.ReactNode }) {
+  const now = new Date();
+  const weekday = (now.getDay() + 6) % 7;
   return (
-    <div aria-hidden="true">
-      <div className="sk-head">
-        <Sk w={110} h={10} />
-        <Sk w={320} h={30} />
-      </div>
-      <div className="kpi-grid">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div className="kpi" key={i}>
-            <Sk w={64} h={10} />
-            <Sk w={`${34 + i * 5}%`} h={30} className="sk-kpi-num" />
-            <Sk w={68} h={16} />
-          </div>
-        ))}
-      </div>
-      <div className="cols">
-        <div className="col">
-          <SkeletonPanel rows={1} />
-          <SkeletonPanel rows={3} />
-          <SkeletonPanel rows={2} />
+    <header className="page-head today-head">
+      <div>
+        <div className="page-eyebrow">
+          TODAY <time dateTime={localDay()}>{now.getMonth() + 1} 月 {now.getDate()} 日 · 周{WEEKDAYS[weekday]}</time>
         </div>
-        <div className="col">
-          <SkeletonPanel rows={1} />
-          <SkeletonPanel rows={2} />
-          <SkeletonPanel rows={3} />
-        </div>
+        <h1 className="page-title">{greeting()}</h1>
+        <div className="page-verdict">{children}</div>
       </div>
-    </div>
+      <Link className="week-strip" to="/calendar" aria-label="打开任务日历" title="打开任务日历">
+        {WEEKDAYS.map((label, index) => {
+          const day = new Date(now);
+          day.setDate(now.getDate() + index - weekday);
+          return (
+            <span key={label} className="week-day" aria-current={index === weekday ? "date" : undefined}>
+              {label}
+              <b>{String(day.getDate()).padStart(2, "0")}</b>
+            </span>
+          );
+        })}
+      </Link>
+    </header>
   );
 }
 
@@ -132,28 +128,32 @@ export function TodayPage() {
   const taskList = useStagger<HTMLDivElement>();
   const habitList = useStagger<HTMLDivElement>();
 
-  if (isLoading || !data) return <TodaySkeleton />;
+  if (isLoading || !data) {
+    return (
+      <div>
+        <TodayHeader><Sk w="min(300px, 80vw)" h={20} /></TodayHeader>
+        <div className="cols">
+          <div className="col">
+            <SkeletonPanel rows={8} />
+            <SkeletonPanel rows={3} />
+          </div>
+          <div className="col">
+            <SkeletonPanel rows={1} />
+            <SkeletonPanel rows={2} />
+            <SkeletonPanel rows={3} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const today = localDay();
-  const now = new Date();
   const remaining = data.tasks.openCount;
   const habitDone = data.habits.items.filter((h) => h.checkedToday).length;
   const exerciseLeft = Math.max(0, data.health.weekExerciseGoal - data.health.weekExerciseMinutes);
   const exercisePct = data.health.weekExerciseGoal
     ? Math.min(100, Math.round((data.health.weekExerciseMinutes / data.health.weekExerciseGoal) * 100))
     : 0;
-  const verdict = [
-    remaining > 0
-      ? `今天还剩 ${remaining} 件事，已经完成 ${data.tasks.doneToday} 件`
-      : `今天的事都做完了，已经完成 ${data.tasks.doneToday} 件`,
-    data.health.weekExerciseGoal > 0
-      ? exerciseLeft > 0
-        ? `这周运动还差 ${exerciseLeft} 分钟`
-        : "这周运动已经达标"
-      : null,
-  ]
-    .filter(Boolean)
-    .join("。") + "。";
 
   // 需要你行动：生日 + 逾期联系 + 待沉淀笔记
   const actions: { id: string; title: string; sub: string; right: string; onClick: () => void }[] = [];
@@ -185,30 +185,28 @@ export function TodayPage() {
     });
   }
 
-  const doy = dayDiff(`${now.getFullYear()}-01-01`, today) + 1;
   const urgentRenewal = data.lifeos.renewalsExpiring[0];
+  const daysLeft = urgentRenewal ? dayDiff(today, urgentRenewal.dueDay) : 0;
 
   return (
     <div>
-      <div className="page-head">
-        <div className="ghost-num" style={{ right: 0, top: -18, fontSize: 150 }} aria-hidden="true">
-          {String(doy).padStart(3, "0")}
-        </div>
-        <div>
-          <div className="page-eyebrow">
-            {WEEKDAYS[now.getDay()]} · {now.getHours() < 11 ? "上午" : now.getHours() < 18 ? "下午" : "晚间"}
-          </div>
-          <h1 className="page-title">{greeting()}</h1>
-          <p className="page-verdict">{verdict}</p>
-        </div>
-      </div>
+      <TodayHeader>
+        <span aria-live="polite">
+          {remaining > 0 ? <>还剩 <strong key={remaining}>{remaining}</strong> 件事</> : "待办已清空"}
+          ，今天已完成 <b>{data.tasks.doneToday}</b> 件。
+        </span>
+        {data.health.weekExerciseGoal > 0 && (
+          <span>{exerciseLeft > 0 ? `本周运动还差 ${exerciseLeft} 分钟。` : "本周运动已达标。"}</span>
+        )}
+      </TodayHeader>
 
       <div className="cols">
         <div className="col">
           <Panel
             no="01"
+            className="today-tasks"
             title="今日待办"
-            count={`${remaining} 项未完成`}
+            count={remaining > data.tasks.topOpen.length ? `显示 ${data.tasks.topOpen.length} / ${remaining}` : `${remaining} 项`}
             more="全部"
             onMore={() => navigate("/tasks")}
           >
@@ -255,27 +253,22 @@ export function TodayPage() {
               <div className="tile-scroll">
                 <div ref={habitList.ref} className={`card-grid-3 ${habitList.className}`}>
                   {data.habits.items.map((h) => (
-                    <div
+                    <button
                       key={h.id}
+                      type="button"
                       className={`tile ${h.checkedToday ? "is-ok" : ""}`}
+                      aria-pressed={h.checkedToday}
                       onClick={() => toggleHabit.mutate(h.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === "Enter" && toggleHabit.mutate(h.id)}
                     >
-                      <div className="tile-top">
+                      <span className="tile-top">
                         <span className="tile-emoji">{h.emoji}</span>
                         <span className="tile-name">{h.name}</span>
-                      </div>
-                      <div className="tile-stat">
-                        <b>{h.checkedToday ? "✓" : "—"}</b>
-                        <span>{h.checkedToday ? "已完成" : "今日待打卡"}</span>
-                      </div>
-                      <div style={{ marginTop: 8 }}>
-                        <Bar value={h.checkedToday ? 1 : 0} />
-                      </div>
-                      {h.checkedToday && <span className="tile-flag">DONE</span>}
-                    </div>
+                      </span>
+                      <span className="tile-stat">
+                        <b aria-hidden="true">{h.checkedToday ? "✓" : "＋"}</b>
+                        <span>{h.checkedToday ? "已完成" : "打卡"}</span>
+                      </span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -298,8 +291,8 @@ export function TodayPage() {
                   const delta = Number(draft);
                   return (
                     <div key={g.id} style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-                        <span className="row-title" style={{ flex: 1, minWidth: 0 }}>
+                      <div className="today-goal">
+                        <span className="row-title">
                           {g.title}
                           <em
                             className="mono"
@@ -365,13 +358,14 @@ export function TodayPage() {
         </div>
 
         <div className="col">
-          {/* 通知菱形：只用于真正不可逆的事 */}
           {urgentRenewal && (
-            <Notice
-              title={`${urgentRenewal.name} ${dayDiff(today, urgentRenewal.dueDay)} 天后到期`}
-              sub="逾期将导致解析中断与域名被释放"
-              right={`T-${dayDiff(today, urgentRenewal.dueDay)}d`}
-            />
+            <Link className="today-renewal" to="/renewals">
+              <Notice
+                title={urgentRenewal.name}
+                sub={`${urgentRenewal.dueDay} 到期`}
+                right={daysLeft < 0 ? `已逾期 ${-daysLeft} 天 ↗` : daysLeft === 0 ? "今天 ↗" : `${daysLeft} 天后 ↗`}
+              />
+            </Link>
           )}
 
           <Panel no="04" title="本月收支" count={today.slice(0, 7)} more="明细" onMore={() => navigate("/ledger")}>

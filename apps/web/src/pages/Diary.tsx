@@ -102,7 +102,7 @@ export function DiaryPage() {
         }
       />
 
-      <div className="cols" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)" }}>
+      <div className="cols cols--detail">
         {/* 左：列表 */}
         <Panel no="01" title="日记" count={`${visible.length} 篇`}>
           <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>

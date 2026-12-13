@@ -10,17 +10,16 @@
   position: relative;
   overflow: hidden;
 }
-.panel::before {
-  display: none;
-}
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 48px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
   position: relative;
-  background: transparent;
+  background: var(--surface-hover);
 }
 .panel-head::after {
   content: "";
@@ -28,24 +27,37 @@
   left: 0;
   bottom: -1px;
   height: 1px;
-  width: 0;
-  background: var(--yellow);
-  transition: width var(--t-slow) var(--ease);
-}
-.panel:hover .panel-head::after {
   width: 100%;
+  background: var(--yellow);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--t-base) var(--ease);
+}
+.panel:is(:hover, :focus-within) > .panel-head::after {
+  transform: scaleX(1);
 }
 .panel-no {
-  font-family: var(--f-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font: 500 var(--fs-sm)/22px var(--f-display);
+  letter-spacing: 0.04em;
+  min-width: 26px;
+  text-align: center;
+  color: var(--text-2);
+  background: var(--surface-3);
+  clip-path: polygon(0 0, calc(100% - var(--cut-sm)) 0, 100% var(--cut-sm), 100% 100%, 0 100%);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.today-tasks .panel-no, .panel:focus-within .panel-no {
+  background: var(--yellow);
+  color: var(--on-accent);
 }
 .panel-title {
   color: var(--text);
-  font-family: "Oswald", var(--f-display), var(--f-sans);
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-family: var(--f-display);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: var(--ls-title);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 .panel-count {
@@ -53,32 +65,35 @@
   font-family: var(--f-mono);
   font-size: var(--fs-xs);
   color: var(--text-3);
-  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 .panel-extra {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 6px;
 }
 .panel-extra.is-solo {
   margin-left: auto;
 }
 .panel-more {
-  font-family: var(--f-mono);
+  font-family: var(--f-sans);
   font-size: var(--fs-xs);
-  color: var(--text-3);
-  letter-spacing: 0.08em;
+  color: var(--text-2);
+  white-space: nowrap;
+  margin-left: auto;
   cursor: pointer;
   background: transparent;
   border: 0;
-  padding: 0;
-  transition:
-    color var(--t-fast) var(--ease),
-    transform var(--t-fast) var(--ease);
+  padding: 4px 0 4px 6px;
+  transition: color var(--t-fast) var(--ease);
+}
+.panel-count ~ .panel-more, .panel-extra ~ .panel-more {
+  margin-left: 0;
 }
 .panel-more:hover {
   color: var(--yellow-ink);
-  transform: translateX(3px);
 }
 .panel-body {
   padding: 0;
@@ -128,7 +143,6 @@
 }
 .kpi:hover {
   border-color: var(--line-3);
-  transform: translateY(-2px);
   background: var(--surface-2);
 }
 .kpi:hover::after {
@@ -157,6 +171,7 @@
   line-height: 1.1;
   margin-top: 10px;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 .kpi-value small {
   font-size: var(--fs-sm);
@@ -233,7 +248,7 @@
   width: 100%;
   background: var(--yellow);
   transform-origin: left;
-  transform: scaleX(var(--w, 0));
+  transform: scaleX(0);
   transition: transform var(--t-slow) var(--ease);
 }
 /* 量值图表用蓝（"数量有多少"） */
@@ -247,8 +262,8 @@
 /* 分段轨道 */
 .seg {
   display: flex;
-  gap: 1px;
-  height: 4px;
+  gap: 3px;
+  height: 5px;
 }
 .seg i {
   flex: 1;
@@ -267,9 +282,7 @@
   padding: 9px 14px;
   border-bottom: 1px solid var(--line);
   position: relative;
-  transition:
-    background var(--t-fast) var(--ease),
-    transform var(--t-fast) var(--ease);
+  transition: background var(--t-fast) var(--ease);
 }
 .row:last-child {
   border-bottom: 0;
@@ -280,16 +293,30 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 0;
+  width: var(--strong);
   background: var(--yellow);
-  transition: width var(--t-fast) var(--ease);
+  transform: scaleY(0);
+  transition: transform var(--t-fast) var(--ease);
 }
-.row:hover {
+.row:is(:hover, :focus-within) {
   background: var(--surface-hover);
-  transform: translateX(3px);
 }
-.row:hover::before {
-  width: 2px;
+.row:is(:hover, :focus-within)::before {
+  transform: scaleY(1);
+}
+.today-tasks .cb {
+  order: -1;
+}
+.today-tasks .row-right {
+  max-width: 55%;
+}
+.today-tasks .chip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.today-tasks .pri, .today-tasks .row-fields > :not(.chip) {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .row--orange::before {
   background: var(--orange);
@@ -334,8 +361,8 @@
 
 /* 勾选框 */
 .cb {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border: 1px solid var(--line-3);
   flex-shrink: 0;
   position: relative;
@@ -361,10 +388,10 @@
 .cb.on::after {
   content: "";
   position: absolute;
-  left: 3.5px;
-  top: 0.5px;
-  width: 3.5px;
-  height: 7px;
+  left: 4.5px;
+  top: 1.5px;
+  width: 5px;
+  height: 9px;
   border: solid var(--on-accent);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
@@ -429,20 +456,19 @@
   content: "";
   position: absolute;
   top: 0;
-  left: -100%;
+  left: 0;
   width: 60%;
   height: 100%;
   background: linear-gradient(90deg, transparent, var(--orange-bg), transparent);
-  animation: notice-sweep 3.4s var(--ease) infinite;
+  animation: notice-sweep 750ms var(--ease) both;
   pointer-events: none;
 }
 @keyframes notice-sweep {
   0% {
-    left: -60%;
+    transform: translateX(-100%);
   }
-  55%,
   100% {
-    left: 130%;
+    transform: translateX(170%);
   }
 }
 .notice-diamond {
@@ -452,7 +478,7 @@
   position: relative;
   transform: rotate(45deg);
   overflow: hidden;
-  animation: notice-diamond 2.6s var(--ease-snap) infinite;
+  animation: notice-diamond var(--t-slow) var(--ease-snap);
 }
 .notice-diamond::before {
   content: "";
@@ -482,12 +508,12 @@
 .notice-title {
   font-size: var(--fs-base);
   color: var(--orange);
-  font-weight: 500;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .notice-sub {
   font-size: var(--fs-xs);
-  color: var(--orange);
-  opacity: 0.8;
+  color: var(--text-2);
   margin-top: 1px;
 }
 .notice-right {
@@ -502,6 +528,7 @@
 
 /* ══════════ 字段组：档案式字段 ══════════ */
 .fields {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--line);
@@ -538,12 +565,19 @@
 .field-v {
   color: var(--text);
   font-family: var(--f-mono);
-  font-size: var(--fs-xl);
+  font-size: clamp(14px, 4cqi, 21px);
+  font-variant-numeric: tabular-nums;
   margin-top: 6px;
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 430px) {
+  .fields > div {
+    padding: 10px 7px;
+  }
+  .field-v {
+    font-family: var(--f-sans);
+  }
 }
 .field-v--yellow {
   color: var(--yellow-ink);
@@ -625,10 +659,27 @@
 .tile {
   background: var(--surface);
   padding: 12px 13px;
+  color: var(--text);
+  text-align: left;
+  border: 0;
+  outline-offset: -3px;
   cursor: pointer;
   position: relative;
   overflow: hidden;
   transition: background var(--t-fast) var(--ease);
+}
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: auto 13px 0;
+  height: var(--strong);
+  background: var(--yellow);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform var(--t-base) var(--ease-snap);
+}
+.tile.is-ok::after {
+  transform: scaleX(1);
 }
 .tile:hover {
   background: var(--surface-2);
@@ -654,32 +705,24 @@
   color: var(--text-2);
 }
 .tile-stat {
-  margin-top: 9px;
+  margin-top: 8px;
   display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.tile-stat b {
-  color: var(--text);
-  font-family: var(--f-mono);
-  font-size: 18px;
-  font-weight: 500;
-}
-.tile-stat span {
+  align-items: center;
+  gap: 5px;
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
-.tile-flag {
-  position: absolute;
-  top: 11px;
-  right: 12px;
+.tile-stat b {
+  color: inherit;
   font-family: var(--f-mono);
-  font-size: 8px;
-  letter-spacing: 0.14em;
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+.tile.is-ok .tile-stat {
   color: var(--yellow-ink);
 }
-.tile.is-ok .tile-emoji {
-  animation: tile-pop 0.5s var(--ease-snap);
+.tile.is-ok .tile-stat b {
+  animation: tile-pop var(--t-base) var(--ease-snap);
 }
 @keyframes tile-pop {
   0% {
@@ -697,13 +740,17 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  padding: 20px 22px;
+  padding: clamp(14px, 1.4vw, 22px);
+  min-width: 0;
   position: relative;
   overflow: hidden;
   transition: border-color var(--t-base) var(--ease);
 }
-.card:hover {
+.card:is(:hover, :focus-within) {
   border-color: var(--line-3);
+}
+.card-head > :first-child {
+  min-width: 0;
 }
 .card-head {
   display: flex;
@@ -713,10 +760,12 @@
 }
 .card-title {
   color: var(--text);
-  font-family: "Oswald", var(--f-display), var(--f-sans);
-  font-size: 20px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-family: var(--f-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: var(--ls-title);
+  overflow-wrap: anywhere;
   margin: 0;
 }
 .card-meta {
@@ -1041,9 +1090,6 @@
   padding-top: 18px;
   min-height: 92px;
 }
-.sk-kpi-num {
-  margin: 10px 0;
-}
 
 /* ══════════ 加载进度条 ══════════
    路由切换（含懒加载页面代码）与数据请求期间显示；先快后慢逼近 92%，
@@ -1084,6 +1130,29 @@
   color: var(--yellow-ink);
 }
 
+/* 窄图按日标注，保留每个点的完整日期提示。 */
+.day-bars {
+  container-type: inline-size;
+}
+.day-labels {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+  color: var(--text-4);
+  font-size: var(--fs-micro);
+  text-align: center;
+}
+.day-labels > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+@container (max-width: 520px) {
+  .day-labels > span > span {
+    display: none;
+  }
+}
+
 /* ══════════ 迷你走势 ══════════ */
 .spark {
   width: 48px;
@@ -1091,15 +1160,25 @@
   flex-shrink: 0;
   overflow: visible;
 }
-.spark polyline {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: spark-draw 1.2s var(--ease) forwards;
+.chart-line {
+  animation: spark-draw 700ms var(--ease) backwards;
 }
 @keyframes spark-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
   to {
+    stroke-dasharray: 1;
     stroke-dashoffset: 0;
   }
+}
+.chart-column {
+  transform-origin: bottom;
+  animation: column-in var(--t-slow) var(--ease);
+}
+@keyframes column-in {
+  from { transform: scaleY(0); }
 }
 
 /* ══════════ 日历格 ══════════ */
@@ -1404,9 +1483,39 @@
   }
   .quick-proj {
     order: 3;
+    flex-basis: 100%;
   }
   .quick-proj .ant-select {
     width: 100%;
+  }
+  .trow:has(.trow-main) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: start;
+    row-gap: 6px;
+  }
+  .trow-twist {
+    line-height: 22px;
+  }
+  .trow > .cb {
+    margin-top: 3px;
+  }
+  .today-tasks .row-title,
+  .trow-line .row-title,
+  .trow-meta .chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .trow-meta {
+    margin-left: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .trow-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    opacity: 1;
   }
 }
 

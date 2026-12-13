@@ -19,10 +19,8 @@ export function PageHead({
     <div className="page-head">
       <div>
         {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
-        <h1 className="page-title">
-          {title}
-          {desc && <em>{desc}</em>}
-        </h1>
+        <h1 className="page-title">{title}</h1>
+        {desc && <p className="page-verdict">{desc}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </div>
