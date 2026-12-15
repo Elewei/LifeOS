@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, DatePicker, Form, Input, Modal, Select } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { api } from "../../lib/api";
@@ -64,7 +64,7 @@ export function ProjectFormModal({
     entryUrl: editing?.entryUrl ?? undefined,
     note: editing?.note ?? undefined,
   };
-  useSyncFormOnOpen(open, form, initials);
+  useSyncFormOnOpen(open, form, initials, editing?.id ?? "new-project");
 
   const save = useMutation({
     mutationFn: (v: ProjectFormValues) => {
@@ -138,6 +138,7 @@ interface MilestoneBody {
   title: string;
   dueDay?: string | null;
   note?: string | null;
+  predecessorId?: number | null;
 }
 
 /* ───────── 里程碑表单（新建 / 编辑） ───────── */
@@ -145,6 +146,7 @@ interface MilestoneFormValues {
   title: string;
   dueDay?: Dayjs | null;
   note?: string;
+  predecessorId?: number | null;
 }
 
 export function MilestoneFormModal({
@@ -162,13 +164,19 @@ export function MilestoneFormModal({
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [form] = Form.useForm<MilestoneFormValues>();
+  const milestoneQuery = useQuery({
+    queryKey: ["milestones", projectId],
+    queryFn: () => api.get<Milestone[]>(`/projects/${projectId}/milestones`),
+    enabled: open,
+  });
 
   const initials: MilestoneFormValues = {
     title: editing?.title ?? "",
     dueDay: editing?.dueDay ? dayjs(editing.dueDay) : null,
     note: editing?.note ?? undefined,
+    predecessorId: editing?.predecessorId ?? null,
   };
-  useSyncFormOnOpen(open, form, initials);
+  useSyncFormOnOpen(open, form, initials, editing?.id ?? `new-milestone:${projectId}`);
 
   const save = useMutation({
     mutationFn: (v: MilestoneFormValues) => {
@@ -176,6 +184,7 @@ export function MilestoneFormModal({
         title: v.title.trim(),
         dueDay: v.dueDay ? v.dueDay.format("YYYY-MM-DD") : null,
         note: v.note?.trim() || undefined,
+        predecessorId: v.predecessorId ?? null,
       };
       return editing
         ? api.patch<Milestone>(`/milestones/${editing.id}`, { ...base, note: base.note ?? null })
@@ -212,6 +221,14 @@ export function MilestoneFormModal({
         </Form.Item>
         <Form.Item name="dueDay" label="目标日期">
           <DatePicker style={{ width: "100%" }} placeholder="可选" />
+        </Form.Item>
+        <Form.Item name="predecessorId" label="前置里程碑" extra="完成前置里程碑后，再推进当前阶段。">
+          <Select
+            allowClear
+            loading={milestoneQuery.isLoading}
+            placeholder="无前置阶段"
+            options={(milestoneQuery.data ?? []).filter((m) => m.id !== editing?.id).map((m) => ({ value: m.id, label: m.title }))}
+          />
         </Form.Item>
         <Form.Item name="note" label="说明">
           <Input.TextArea rows={2} maxLength={500} placeholder="这一阶段的范围、验收标准…（可选）" />

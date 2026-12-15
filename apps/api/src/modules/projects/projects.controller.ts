@@ -29,6 +29,7 @@ const CreateMilestone = z.object({
   title: z.string().trim().min(1, "里程碑名称不能为空").max(120),
   dueDay: Day.nullish(),
   note: z.string().max(500).nullish(),
+  predecessorId: z.number().int().positive().nullish(),
 });
 
 const UpdateMilestone = z.object({
@@ -36,6 +37,7 @@ const UpdateMilestone = z.object({
   dueDay: Day.nullish(),
   note: z.string().trim().max(500).nullish(),
   sortOrder: z.number().int().optional(),
+  predecessorId: z.number().int().positive().nullish(),
   /** 显式标记达成 / 取消达成 */
   done: z.boolean().optional(),
 });
@@ -142,6 +144,21 @@ function sortMilestones<T extends { dueDay: string | null; sortOrder: number; id
 export class ProjectsController {
   constructor(private readonly db: PrismaService) {}
 
+  private async validatePredecessor(projectId: number, predecessorId: number | null) {
+    if (predecessorId == null) return;
+    let cursor: number | null = predecessorId;
+    const visited = new Set<number>();
+    while (cursor != null) {
+      if (visited.has(cursor)) throw new NotFoundException("里程碑依赖不能形成循环");
+      visited.add(cursor);
+      const milestone: { projectId: number; predecessorId: number | null } | null = await this.db.milestone.findUnique({
+        where: { id: cursor }, select: { projectId: true, predecessorId: true },
+      });
+      if (!milestone || milestone.projectId !== projectId) throw new NotFoundException("前置里程碑必须属于同一项目");
+      cursor = milestone.predecessorId;
+    }
+  }
+
   /** 项目档案 + 每个项目：任务进度（含子任务）/ 进行中数量 / 里程碑进度 / 累计收支 */
   @Get()
   async list() {
@@ -190,6 +207,7 @@ export class ProjectsController {
   @Post(":id/milestones")
   async createMilestone(@Param("id", ParseIntPipe) id: number, @Body(new ZodPipe(CreateMilestone)) dto: z.infer<typeof CreateMilestone>) {
     await this.requireProject(id);
+    await this.validatePredecessor(id, dto.predecessorId ?? null);
     const last = await this.db.milestone.findFirst({ where: { projectId: id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     return this.db.milestone.create({ data: { ...dto, projectId: id, sortOrder: (last?.sortOrder ?? 0) + 1 } });
   }
@@ -262,11 +280,29 @@ export class MilestonesController {
   @Patch(":id")
   async update(@Param("id", ParseIntPipe) id: number, @Body(new ZodPipe(UpdateMilestone)) dto: z.infer<typeof UpdateMilestone>) {
     const { done, ...rest } = dto;
+    const current = await this.db.milestone.findUniqueOrThrow({ where: { id } });
+    if (rest.predecessorId !== undefined) await this.validatePredecessor(current.projectId, rest.predecessorId, id);
     await this.db.milestone.update({
       where: { id },
       data: { ...rest, ...(done === undefined ? {} : { doneAt: done ? new Date() : null }) },
     });
     return this.db.milestone.findUniqueOrThrow({ where: { id } });
+  }
+
+  private async validatePredecessor(projectId: number, predecessorId: number | null, selfId: number) {
+    if (predecessorId == null) return;
+    if (predecessorId === selfId) throw new NotFoundException("里程碑不能依赖自身");
+    let cursor: number | null = predecessorId;
+    const visited = new Set<number>();
+    while (cursor != null) {
+      if (cursor === selfId || visited.has(cursor)) throw new NotFoundException("里程碑依赖不能形成循环");
+      visited.add(cursor);
+      const milestone: { projectId: number; predecessorId: number | null } | null = await this.db.milestone.findUnique({
+        where: { id: cursor }, select: { projectId: true, predecessorId: true },
+      });
+      if (!milestone || milestone.projectId !== projectId) throw new NotFoundException("前置里程碑必须属于同一项目");
+      cursor = milestone.predecessorId;
+    }
   }
 
   /** 标记达成 / 取消达成 */

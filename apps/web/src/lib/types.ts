@@ -305,6 +305,8 @@ export interface Milestone {
   note: string | null;
   sortOrder: number;
   doneAt: string | null;
+  predecessorId?: number | null;
+  predecessor?: { id: number; title: string } | null;
   taskTotal: number;
   taskDone: number;
   taskOpen: number;

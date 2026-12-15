@@ -16,12 +16,12 @@ export function invalidateTaskQueries(qc: ReturnType<typeof useQueryClient>) {
  * 表单实例跨次打开会复用，上次的值留在 store 里。
  * 每次打开时按当前对象重填一遍（配合 destroyOnHidden + preserve={false}）。
  */
-export function useSyncFormOnOpen<T>(open: boolean, form: FormInstance<T>, values: T) {
+export function useSyncFormOnOpen<T>(open: boolean, form: FormInstance<T>, values: T, syncKey?: string | number) {
   useEffect(() => {
     if (open) form.setFieldsValue(values as Parameters<FormInstance["setFieldsValue"]>[0]);
     // 只在打开的那一刻同步；values 随 props 变化时表单正开着，不该覆盖用户输入
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, syncKey]);
 }
 
 /**

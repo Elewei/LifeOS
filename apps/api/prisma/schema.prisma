@@ -52,11 +52,15 @@ model Milestone {
   note      String?
   sortOrder Int      @default(0)
   doneAt    DateTime? // 非空即已达成
+  predecessorId Int?
+  predecessor Milestone? @relation("MilestoneDependency", fields: [predecessorId], references: [id], onDelete: SetNull)
+  successors Milestone[] @relation("MilestoneDependency")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   tasks     Task[]
 
   @@index([projectId, sortOrder])
+  @@index([predecessorId])
 }
 
 /// 项目 —— 轻量项目档案：状态 + 下一步 + 入口（调研报告 §6.1-2）

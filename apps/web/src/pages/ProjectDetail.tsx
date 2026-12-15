@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Popconfirm, Select } from "antd";
+import { App, Input, Popconfirm, Select } from "antd";
 import { DeleteOutlined, EditOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import { localDay } from "@lifeos/shared";
@@ -43,6 +43,10 @@ export function ProjectDetailPage() {
   const [msModal, setMsModal] = useState<{ open: boolean; editing: Milestone | null }>({ open: false, editing: null });
   const [projModalOpen, setProjModalOpen] = useState(false);
   const [view, setView] = usePersistedState<"list" | "board">("lifeos.project.view", "list");
+  const [taskSearch, setTaskSearch] = useState("");
+  const [taskStageFilter, setTaskStageFilter] = useState<string>();
+  const [taskPriorityFilter, setTaskPriorityFilter] = useState<string>();
+  const [taskMilestoneFilter, setTaskMilestoneFilter] = useState<number>();
   const [dragId, setDragId] = useState<number | null>(null);
   const [overCol, setOverCol] = useState<BoardColumn | null>(null);
 
@@ -51,6 +55,18 @@ export function ProjectDetailPage() {
   const tasks = useMemo(() => (data ? sortTasks(data.tasks) : []), [data]);
   const milestones = data?.milestones ?? [];
   const entries = data?.entries ?? [];
+  const visibleTasks = useMemo(() => {
+    const query = taskSearch.trim().toLocaleLowerCase();
+    return tasks.filter((task) => {
+      if (query && !`${task.title} ${task.notes ?? ""} ${task.tag ?? ""}`.toLocaleLowerCase().includes(query)) return false;
+      if (taskStageFilter === "done" && !task.doneAt) return false;
+      if (taskStageFilter === "todo" && (task.doneAt || task.stage === "doing")) return false;
+      if (taskStageFilter === "doing" && (task.doneAt || task.stage !== "doing")) return false;
+      if (taskPriorityFilter && task.priority !== taskPriorityFilter) return false;
+      if (taskMilestoneFilter != null && task.milestoneId !== taskMilestoneFilter) return false;
+      return true;
+    });
+  }, [tasks, taskSearch, taskStageFilter, taskPriorityFilter, taskMilestoneFilter]);
 
   const mut = useTaskMutations();
   const invalidateAll = () => {
@@ -87,7 +103,7 @@ export function ProjectDetailPage() {
   });
 
   /* ───────── 看板 ───────── */
-  const top = useMemo(() => tasks.filter((t) => t.parentId == null), [tasks]);
+  const top = useMemo(() => visibleTasks.filter((t) => t.parentId == null), [visibleTasks]);
   const childrenOf = useMemo(() => {
     const map = new Map<number, Task[]>();
     for (const t of tasks) {
@@ -127,8 +143,8 @@ export function ProjectDetailPage() {
 
   /* ───────── 列表视图：按里程碑分组 ───────── */
   const today = localDay();
-  const groups = milestones.map((m) => ({ milestone: m, tasks: tasks.filter((t) => t.milestoneId === m.id) }));
-  const loose = tasks.filter((t) => t.milestoneId == null);
+  const groups = milestones.map((m) => ({ milestone: m, tasks: visibleTasks.filter((t) => t.milestoneId === m.id) }));
+  const loose = visibleTasks.filter((t) => t.milestoneId == null);
   const empty = groups.length === 0 && loose.length === 0;
 
   // 以下早退都放在全部 hook 之后
@@ -247,6 +263,40 @@ export function ProjectDetailPage() {
           />
         }
       >
+        <div className="filter-bar project-work-filters">
+          <Input.Search
+            allowClear
+            placeholder="搜索工作项"
+            value={taskSearch}
+            onChange={(e) => setTaskSearch(e.target.value)}
+            style={{ width: 220 }}
+          />
+          <Select
+            allowClear
+            placeholder="所有状态"
+            value={taskStageFilter}
+            onChange={setTaskStageFilter}
+            style={{ width: 120 }}
+            options={[{ value: "todo", label: "待办" }, { value: "doing", label: "进行中" }, { value: "done", label: "已完成" }]}
+          />
+          <Select
+            allowClear
+            placeholder="所有优先级"
+            value={taskPriorityFilter}
+            onChange={setTaskPriorityFilter}
+            style={{ width: 130 }}
+            options={[{ value: "high", label: "高优先级" }, { value: "normal", label: "普通优先级" }, { value: "low", label: "低优先级" }]}
+          />
+          <Select
+            allowClear
+            placeholder="所有里程碑"
+            value={taskMilestoneFilter}
+            onChange={setTaskMilestoneFilter}
+            style={{ width: 160 }}
+            options={milestones.map((m) => ({ value: m.id, label: m.title }))}
+          />
+          <span className="mono project-work-count">{visibleTasks.length} / {tasks.length} 项</span>
+        </div>
         {empty ? (
           <div>
             <EmptyState code="EMPTY">还没有里程碑和任务，先把这件事拆开</EmptyState>
@@ -257,6 +307,8 @@ export function ProjectDetailPage() {
               </Button>
             </div>
           </div>
+        ) : visibleTasks.length === 0 ? (
+          <EmptyState code="NO MATCH">没有符合条件的工作项，调整筛选条件试试</EmptyState>
         ) : view === "board" ? (
           <div className="kanban">
             {BOARD_COLUMNS.map((col, idx) => {
@@ -380,7 +432,12 @@ export function ProjectDetailPage() {
                 <section key={m.id} className={`ms ${m.doneAt ? "is-done" : ""} ${overdue ? "is-overdue" : ""}`}>
                   <header className="ms-head">
                     <i className="ms-dot" />
-                    <span className="ms-title">{m.title}</span>
+                    <span className="ms-title">
+                      {m.title}
+                      {m.predecessorId != null && (
+                        <small className="ms-dependency">依赖：{milestones.find((item) => item.id === m.predecessorId)?.title ?? "前置里程碑"}</small>
+                      )}
+                    </span>
                     <span className="ms-meta">
                       <Bar value={m.percent / 100} />
                       <span>

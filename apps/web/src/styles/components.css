@@ -1335,13 +1335,16 @@
 }
 /* 展开 / 收起子任务的箭头；没有子任务时是暗的"可加子任务"提示 */
 .trow-twist {
-  width: 13px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   padding: 0;
+  border-radius: 6px;
   border: 0;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
@@ -1351,10 +1354,30 @@
 }
 .trow-twist.is-leaf {
   color: var(--text-4);
+  background: transparent;
 }
 .trow-twist:disabled {
   cursor: default;
   visibility: hidden;
+}
+.today-task-bucket + .today-task-bucket {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 4px;
+}
+.today-task-bucket__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px 4px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.today-task-bucket__title span {
+  color: var(--text-4);
+  font-family: var(--font-mono);
+  font-weight: 500;
 }
 .trow-main {
   flex: 1;
@@ -1560,6 +1583,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ms-dependency {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  font-weight: 450;
+  letter-spacing: normal;
+  text-decoration: none;
 }
 .ms.is-done .ms-title {
   color: var(--text-3);

@@ -148,6 +148,11 @@ export function TodayPage() {
   }
 
   const today = localDay();
+  const taskBuckets = [
+    { key: "today", title: "今日", tasks: data.tasks.topOpen.filter((t) => t.dueDay === today) },
+    { key: "future", title: "未来", tasks: data.tasks.topOpen.filter((t) => Boolean(t.dueDay && t.dueDay > today)) },
+    { key: "inbox", title: "待办", tasks: data.tasks.topOpen.filter((t) => !t.dueDay || t.dueDay < today) },
+  ];
   const remaining = data.tasks.openCount;
   const habitDone = data.habits.items.filter((h) => h.checkedToday).length;
   const exerciseLeft = Math.max(0, data.health.weekExerciseGoal - data.health.weekExerciseMinutes);
@@ -214,26 +219,28 @@ export function TodayPage() {
               <EmptyState code="INBOX ZERO">收集箱空了，去添加一个吧</EmptyState>
             ) : (
               <div ref={taskList.ref} className={taskList.className}>
-                {data.tasks.topOpen.map((t) => (
-                  <Row
-                    key={t.id}
-                    done={Boolean(t.doneAt)}
-                    title={t.title}
-                    right={
-                      <span className="row-fields">
-                        <Priority level={t.priority} />
-                        {t.tag && <Chip>{t.tag}</Chip>}
-                        {t.dueDay && (
-                          <span style={{ color: t.dueDay < today ? "var(--orange)" : "var(--text-3)" }}>
-                            {t.dueDay < today ? "逾期 " : ""}
-                            {t.dueDay.slice(5)}
+                {taskBuckets.map((bucket) => bucket.tasks.length > 0 && (
+                  <section key={bucket.key} className="today-task-bucket">
+                    <div className="today-task-bucket__title">{bucket.title}<span>{bucket.tasks.length}</span></div>
+                    {bucket.tasks.map((t) => (
+                      <Row
+                        key={t.id}
+                        done={Boolean(t.doneAt)}
+                        title={t.title}
+                        right={
+                          <span className="row-fields">
+                            <Priority level={t.priority} />
+                            {t.tag && <Chip>{t.tag}</Chip>}
+                            {t.dueDay && <span style={{ color: t.dueDay < today ? "var(--orange)" : "var(--text-3)" }}>
+                              {t.dueDay < today ? "逾期 " : ""}{t.dueDay.slice(5)}
+                            </span>}
                           </span>
-                        )}
-                      </span>
-                    }
-                  >
-                    <Check checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} label={t.title} />
-                  </Row>
+                        }
+                      >
+                        <Check checked={Boolean(t.doneAt)} onChange={() => toggleTask.mutate(t.id)} label={t.title} />
+                      </Row>
+                    ))}
+                  </section>
                 ))}
               </div>
             )}

@@ -1,6 +1,6 @@
 <a id="zh"></a>
 
-# LifeOS <sup>0.1.1</sup>
+# LifeOS <sup>0.1.2</sup>
 
 中文 · [English](#en)
 
@@ -82,7 +82,7 @@ packages/shared  日期、金额、两边共用的常量
 
 <a id="en"></a>
 
-# LifeOS <sup>0.1.1</sup>
+# LifeOS <sup>0.1.2</sup>
 
 [中文](#zh) · English
 

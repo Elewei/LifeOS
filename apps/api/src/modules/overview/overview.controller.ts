@@ -22,8 +22,9 @@ export class OverviewController {
       await Promise.all([
         this.db.task.findMany({
           where: { doneAt: null },
-          orderBy: { createdAt: "desc" },
-          take: 8,
+          // 今日面板按 今日 / 未来 / 待办 分组展示，取近期到期任务优先。
+          orderBy: [{ dueDay: "asc" }, { createdAt: "desc" }],
+          take: 30,
         }),
         this.db.task.count({ where: { doneAt: null } }),
         this.db.task.count({ where: { doneAt: { gte: todayStart } } }),

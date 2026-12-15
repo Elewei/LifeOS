@@ -276,7 +276,7 @@ export function TaskFormModal({
   };
 
   // 表单实例跨次打开复用，值会留在 store 里；每次打开时按当前任务重填一遍
-  useSyncFormOnOpen(open, form, initials);
+  useSyncFormOnOpen(open, form, initials, editing?.id ?? `new:${defaults?.parent?.id ?? "task"}`);
 
   const watchProject = Form.useWatch("projectId", form);
   const watchParent = Form.useWatch("parentId", form);
@@ -286,10 +286,10 @@ export function TaskFormModal({
       const parentId = fixedParent?.id ?? v.parentId ?? null;
       const body = {
         title: v.title.trim(),
-        notes: v.notes || undefined,
+        notes: v.notes?.trim() || null,
         priority: v.priority,
-        tag: v.tag || undefined,
-        dueDay: v.dueDay ? v.dueDay.format("YYYY-MM-DD") : undefined,
+        tag: v.tag?.trim() || null,
+        dueDay: v.dueDay ? v.dueDay.format("YYYY-MM-DD") : null,
         stage: v.stage,
         // 挂了上级任务：项目与里程碑由后端从父任务继承
         projectId: parentId ? undefined : (v.projectId ?? null),
