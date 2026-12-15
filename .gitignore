@@ -31,3 +31,4 @@ coverage/
 
 # 本地部署技能与编辑器记忆，只留在这台机器
 .cursor/
+local-skills/
